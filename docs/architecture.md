@@ -1,6 +1,6 @@
 # ShopFlow Architecture
 
-This document describes how ShopFlow is structured and how a request moves through it. For the reasoning behind individual choices, see *Key Technical Decisions* in the [README](../README.md) and the decision log in [PROGRESS.md](PROGRESS.md).
+This document describes how ShopFlow is structured and how a request moves through it. For the reasoning behind individual choices, see *Key Technical Decisions* in the [README](../README.md#key-technical-decisions).
 
 ## 1. Runtime view (Docker Compose)
 
@@ -59,7 +59,7 @@ flowchart TD
 
 The dependency rule is enforced by architecture tests (`tests/ShopFlow.Domain.Tests/Architecture`, `tests/ShopFlow.Application.Tests/Architecture`): for example, Domain must not reference any other project or package, and Application must not reference Npgsql, ASP.NET Core or Infrastructure.
 
-*Application uses EF Core directly through `IAppDbContext`* (decision #5). `DbContext` already implements the Unit of Work and Repository patterns, so an extra repository layer would only add indirection. The database provider (Npgsql) stays in Infrastructure, and PostgreSQL-specific SQL lives behind `IReportQueries`.
+*Application uses EF Core directly through `IAppDbContext`.* `DbContext` already implements the Unit of Work and Repository patterns, so an extra repository layer would only add indirection. The database provider (Npgsql) stays in Infrastructure, and PostgreSQL-specific SQL lives behind `IReportQueries`.
 
 ## 3. Domain model
 
