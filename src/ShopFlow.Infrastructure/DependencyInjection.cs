@@ -14,6 +14,7 @@ using ShopFlow.Infrastructure.Orders;
 using ShopFlow.Infrastructure.Payments;
 using ShopFlow.Infrastructure.Persistence;
 using ShopFlow.Infrastructure.Persistence.Seed;
+using ShopFlow.Infrastructure.Reports;
 using StackExchange.Redis;
 
 namespace ShopFlow.Infrastructure;
@@ -41,6 +42,8 @@ public static class DependencyInjection
 
         services.AddScoped<IOrderNumberGenerator, OrderNumberGenerator>();
         services.AddSingleton<IPaymentProvider, FakePaymentProvider>();
+
+        services.AddScoped<IReportQueries, SqlReportQueries>();
 
         services.AddRedisCache(configuration);
         services.AddIdentityAndJwt(configuration);
