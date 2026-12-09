@@ -161,6 +161,26 @@ public class StorefrontTests(ShopFlowApiFactory factory)
     }
 
     [Fact]
+    public async Task SeededProducts_EveryImageFileExistsInTheWebApp()
+    {
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        while (root is not null && !File.Exists(Path.Combine(root.FullName, "ShopFlow.sln")))
+        {
+            root = root.Parent;
+        }
+
+        root.ShouldNotBeNull();
+        var page = await factory.CreateClient().GetFromJsonAsync<PagedResult<ProductListItemDto>>("/api/products?pageSize=100", Ct);
+
+        var missing = page!.Items
+            .Where(p => p.ImageUrl is not null && p.ImageUrl.StartsWith("/images/", StringComparison.Ordinal))
+            .Select(p => p.ImageUrl!)
+            .Where(url => !File.Exists(Path.Combine(root.FullName, "web", "public", url.TrimStart('/'))))
+            .ToList();
+        missing.ShouldBeEmpty();
+    }
+
+    [Fact]
     public async Task AdminCreateProduct_WithListPriceNotAbovePrice_Returns400()
     {
         var admin = await factory.CreateAdminClientAsync(Ct);
