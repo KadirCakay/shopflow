@@ -1,7 +1,6 @@
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Scalar.AspNetCore;
 using Serilog;
-using ShopFlow.Api.Extensions;
 
 namespace ShopFlow.Api.Extensions;
 
@@ -12,6 +11,9 @@ internal static class WebApplicationExtensions
         app.UseExceptionHandler();
         app.UseStatusCodePages();
         app.UseSerilogRequestLogging();
+
+        app.UseAuthentication();
+        app.UseAuthorization();
 
         app.MapOpenApi();
         app.MapScalarApiReference(options => options.WithTitle("ShopFlow API"));

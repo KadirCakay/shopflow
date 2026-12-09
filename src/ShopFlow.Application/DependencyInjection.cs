@@ -12,6 +12,7 @@ public static class DependencyInjection
 
         services.AddScoped<CategoryService>();
         services.AddScoped<ProductService>();
+        services.AddScoped<AdminProductService>();
 
         return services;
     }
