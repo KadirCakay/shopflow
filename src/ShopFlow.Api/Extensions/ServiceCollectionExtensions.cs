@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using ShopFlow.Api.Middleware;
 using ShopFlow.Api.OpenApi;
 using ShopFlow.Api.Services;
@@ -9,7 +10,9 @@ internal static class ServiceCollectionExtensions
 {
     public static IServiceCollection AddApiServices(this IServiceCollection services, IConfiguration configuration)
     {
-        services.AddControllers();
+        // Enums travel as text ("Paid"), which is readable and stable if the enum is reordered.
+        services.AddControllers()
+            .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
         services.AddOpenApi(options => options.AddDocumentTransformer<BearerSecuritySchemeTransformer>());
 
         services.AddHttpContextAccessor();

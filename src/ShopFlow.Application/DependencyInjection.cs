@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using ShopFlow.Application.Addresses;
 using ShopFlow.Application.Carts;
 using ShopFlow.Application.Catalog;
+using ShopFlow.Application.Orders;
 
 namespace ShopFlow.Application;
 
@@ -17,6 +18,8 @@ public static class DependencyInjection
         services.AddScoped<AdminProductService>();
         services.AddScoped<CartService>();
         services.AddScoped<AddressService>();
+        services.AddScoped<OrderService>();
+        services.AddScoped<AdminOrderService>();
 
         return services;
     }

@@ -6,7 +6,10 @@ using ShopFlow.Domain.Addresses;
 using ShopFlow.Domain.Carts;
 using ShopFlow.Domain.Catalog;
 using ShopFlow.Domain.Common;
+using ShopFlow.Domain.Orders;
+using ShopFlow.Domain.Payments;
 using ShopFlow.Infrastructure.Identity;
+using ShopFlow.Infrastructure.Orders;
 using ShopFlow.Infrastructure.Persistence.Configurations;
 
 namespace ShopFlow.Infrastructure.Persistence;
@@ -22,6 +25,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, TimePro
 
     public DbSet<Address> Addresses => Set<Address>();
 
+    public DbSet<Order> Orders => Set<Order>();
+
+    public DbSet<Payment> Payments => Set<Payment>();
+
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
 
     public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
@@ -35,6 +42,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, TimePro
         base.OnModelCreating(builder);
         builder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
         IdentityTableNames.Apply(builder);
+        builder.HasSequence<long>(OrderNumberGenerator.SequenceName);
 
         // Ids are generated in memory (Guid v7). Telling EF they are never store-generated makes it
         // treat a new child found through a navigation (e.g. a new CartItem) as Added, not Modified.
