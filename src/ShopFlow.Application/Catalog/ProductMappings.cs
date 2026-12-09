@@ -4,8 +4,8 @@ using ShopFlow.Domain.Catalog;
 namespace ShopFlow.Application.Catalog;
 
 /// <summary>
-/// Hand-written mappings (no AutoMapper). The expression versions are translated by EF Core
-/// into a SELECT of only the needed columns; the extension methods are for objects already in memory.
+/// Hand-written mappings (no AutoMapper). They are expressions, so EF Core translates them
+/// into a SELECT of only the needed columns instead of loading whole entities.
 /// </summary>
 public static class ProductMappings
 {
@@ -33,8 +33,4 @@ public static class ProductMappings
         p.IsActive,
         p.CreatedAt,
         p.UpdatedAt);
-
-    private static readonly Func<Product, ProductDetailDto> ToDetailCompiled = ToDetail.Compile();
-
-    public static ProductDetailDto ToDetailDto(this Product product) => ToDetailCompiled(product);
 }

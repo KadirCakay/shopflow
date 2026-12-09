@@ -29,6 +29,9 @@ public sealed class ShopFlowApiFactory : WebApplicationFactory<Program>, IAsyncL
     public async ValueTask InitializeAsync() =>
         await Task.WhenAll(_postgres.StartAsync(), _redis.StartAsync(), _rabbitMq.StartAsync());
 
+    /// <summary>For tests that inspect the database directly.</summary>
+    public string DatabaseConnectionString => _postgres.GetConnectionString();
+
     /// <summary>The broker the API publishes to, for tests that listen to integration events.</summary>
     public Uri RabbitMqUri => new(_rabbitMq.GetConnectionString());
 
