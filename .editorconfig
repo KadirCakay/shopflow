@@ -56,3 +56,8 @@ dotnet_naming_style.end_with_async.capitalization = pascal_case
 # Test method names use underscores
 [tests/**.cs]
 dotnet_diagnostic.CA1707.severity = none
+
+# EF Core migrations are generated code
+[src/ShopFlow.Infrastructure/Persistence/Migrations/**.cs]
+generated_code = true
+dotnet_analyzer_diagnostic.severity = none

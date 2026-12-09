@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Infrastructure;
+using ShopFlow.Domain.Addresses;
+using ShopFlow.Domain.Carts;
 using ShopFlow.Domain.Catalog;
 
 namespace ShopFlow.Application.Common.Interfaces;
@@ -15,6 +17,10 @@ public interface IAppDbContext
     DbSet<Category> Categories { get; }
 
     DbSet<Product> Products { get; }
+
+    DbSet<Cart> Carts { get; }
+
+    DbSet<Address> Addresses { get; }
 
     DatabaseFacade Database { get; }
 
