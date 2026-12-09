@@ -2,6 +2,7 @@ using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
+using ShopFlow.Application.Catalog;
 using ShopFlow.Application.Common.Exceptions;
 using ShopFlow.Application.Common.Interfaces;
 using ShopFlow.Application.Orders;
@@ -25,6 +26,7 @@ public class OrderServiceTests : IAsyncLifetime
     private readonly Guid _userId = Guid.NewGuid();
     private readonly IPaymentProvider _payments = Substitute.For<IPaymentProvider>();
     private readonly IOrderNumberGenerator _orderNumbers = Substitute.For<IOrderNumberGenerator>();
+    private readonly InMemoryCacheService _cacheStore = new();
     private OrderService _sut = null!;
     private Product _mouse = null!;
     private Product _keyboard = null!;
@@ -66,11 +68,14 @@ public class OrderServiceTests : IAsyncLifetime
             FakeCurrentUser.For(userId),
             _payments,
             _orderNumbers,
+            new CatalogCache(_cacheStore),
             clock,
             new CreateOrderRequestValidator(clock),
             new OrderListQueryValidator(),
             NullLogger<OrderService>.Instance);
     }
+
+    private Task<long> CatalogVersionAsync() => _cacheStore.GetCounterAsync(CatalogCache.VersionKey, Ct);
 
     private CreateOrderRequest Request(string card = SuccessCard) =>
         new(_address.Id, new PaymentCardRequest(card, "ADA LOVELACE", 12, 2030, "123"));
@@ -115,6 +120,7 @@ public class OrderServiceTests : IAsyncLifetime
         (await ReloadAsync(_mouse)).StockQuantity.ShouldBe(3);
         (await ReloadAsync(_keyboard)).StockQuantity.ShouldBe(2);
         (await CartAsync()).IsEmpty.ShouldBeTrue();
+        (await CatalogVersionAsync()).ShouldBe(1); // stock changed → storefront cache invalidated
     }
 
     [Fact]
@@ -146,6 +152,7 @@ public class OrderServiceTests : IAsyncLifetime
         payment.FailureReason.ShouldBe("Insufficient funds.");
         (await ReloadAsync(_mouse)).StockQuantity.ShouldBe(5);
         (await CartAsync()).QuantityOf(_mouse.Id).ShouldBe(2);
+        (await CatalogVersionAsync()).ShouldBe(2); // reserved, then restored
     }
 
     [Fact]
@@ -276,6 +283,7 @@ public class OrderServiceTests : IAsyncLifetime
         cancelled.Payments.Single().Status.ShouldBe(PaymentStatus.Refunded);
         (await ReloadAsync(_mouse)).StockQuantity.ShouldBe(5);
         await _payments.Received(1).RefundAsync("tx_123", 200m, Arg.Any<CancellationToken>());
+        (await CatalogVersionAsync()).ShouldBe(2); // reserved, then restored
     }
 
     [Fact]

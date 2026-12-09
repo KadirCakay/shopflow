@@ -8,16 +8,36 @@ using ShopFlow.Domain.Catalog;
 
 namespace ShopFlow.Application.Catalog;
 
-/// <summary>Public (storefront) catalog queries.</summary>
+/// <summary>Public (storefront) catalog queries. Results are cached; see <see cref="CatalogCache"/>.</summary>
 public sealed class ProductService(
     IAppDbContext db,
     CategoryService categories,
+    CatalogCache cache,
     IValidator<ProductQuery> queryValidator)
 {
     public async Task<PagedResult<ProductListItemDto>> GetProductsAsync(ProductQuery query, CancellationToken cancellationToken)
     {
         await queryValidator.ValidateAndThrowAsync(query, cancellationToken);
 
+        return await cache.GetOrCreateAsync(
+            CatalogCache.ProductListName(query),
+            ct => QueryProductsAsync(query, ct),
+            cancellationToken);
+    }
+
+    public Task<ProductDetailDto> GetBySlugAsync(string slug, CancellationToken cancellationToken) =>
+        cache.GetOrCreateAsync(
+            CatalogCache.ProductDetailName(slug),
+            async ct => await db.Products
+                    .AsNoTracking()
+                    .Where(p => p.Slug == slug && p.IsActive)
+                    .Select(ProductMappings.ToDetail)
+                    .FirstOrDefaultAsync(ct)
+                ?? throw new NotFoundException("Product", slug),
+            cancellationToken);
+
+    private async Task<PagedResult<ProductListItemDto>> QueryProductsAsync(ProductQuery query, CancellationToken cancellationToken)
+    {
         var products = db.Products.AsNoTracking().Where(p => p.IsActive);
 
         if (!string.IsNullOrWhiteSpace(query.Search))
@@ -51,16 +71,6 @@ public sealed class ProductService(
         return await ApplySort(products, query.Sort)
             .Select(ProductMappings.ToListItem)
             .ToPagedResultAsync(query.Page, query.PageSize, cancellationToken);
-    }
-
-    public async Task<ProductDetailDto> GetBySlugAsync(string slug, CancellationToken cancellationToken)
-    {
-        return await db.Products
-            .AsNoTracking()
-            .Where(p => p.Slug == slug && p.IsActive)
-            .Select(ProductMappings.ToDetail)
-            .FirstOrDefaultAsync(cancellationToken)
-            ?? throw new NotFoundException("Product", slug);
     }
 
     // Every ordering ends with Id so paging is deterministic even when prices or names are equal.

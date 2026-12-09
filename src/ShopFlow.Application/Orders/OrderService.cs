@@ -2,6 +2,7 @@ using FluentValidation;
 using FluentValidation.Results;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using ShopFlow.Application.Catalog;
 using ShopFlow.Application.Common;
 using ShopFlow.Application.Common.Exceptions;
 using ShopFlow.Application.Common.Extensions;
@@ -21,6 +22,7 @@ public sealed partial class OrderService(
     ICurrentUser currentUser,
     IPaymentProvider paymentProvider,
     IOrderNumberGenerator orderNumbers,
+    CatalogCache catalogCache,
     TimeProvider timeProvider,
     IValidator<CreateOrderRequest> createValidator,
     IValidator<OrderListQuery> listValidator,
@@ -86,6 +88,8 @@ public sealed partial class OrderService(
 
             return new CreateOrderResult(await GetOrderDtoAsync(winnerId.Value, cancellationToken), IsReplay: true);
         }
+
+        await catalogCache.InvalidateAsync(cancellationToken); // stock changed
 
         await ProcessPaymentAsync(orderId, request.Card, cancellationToken);
 
@@ -160,6 +164,7 @@ public sealed partial class OrderService(
             },
             db.ChangeTracker.Clear,
             StockChangedMessage);
+        await catalogCache.InvalidateAsync(cancellationToken); // stock restored
 
         return await GetOrderDtoAsync(orderId, cancellationToken);
     }
@@ -269,6 +274,11 @@ public sealed partial class OrderService(
             },
             db.ChangeTracker.Clear,
             StockChangedMessage);
+
+        if (!result.Succeeded)
+        {
+            await catalogCache.InvalidateAsync(cancellationToken); // stock restored
+        }
 
         LogPaymentCompleted(logger, order.OrderNumber, result.Succeeded);
     }

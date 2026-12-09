@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json;
 using ShopFlow.Api.IntegrationTests.Infrastructure;
 
 namespace ShopFlow.Api.IntegrationTests;
@@ -14,5 +15,17 @@ public class HealthTests(ShopFlowApiFactory factory)
         var response = await client.GetAsync(new Uri("/health", UriKind.Relative), TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task Health_ReportsDatabaseAndRedisChecks()
+    {
+        var client = factory.CreateClient();
+
+        using var body = JsonDocument.Parse(await client.GetStringAsync(new Uri("/health", UriKind.Relative), TestContext.Current.CancellationToken));
+
+        var checks = body.RootElement.GetProperty("checks");
+        checks.GetProperty("database").GetProperty("status").GetString().ShouldBe("Healthy");
+        checks.GetProperty("redis").GetProperty("status").GetString().ShouldBe("Healthy");
     }
 }

@@ -10,9 +10,10 @@ using ShopFlow.Domain.Common;
 
 namespace ShopFlow.Application.Catalog;
 
-/// <summary>Product management use cases for administrators.</summary>
+/// <summary>Product management use cases for administrators. Every change invalidates the storefront cache.</summary>
 public sealed class AdminProductService(
     IAppDbContext db,
+    CatalogCache cache,
     IValidator<CreateProductRequest> createValidator,
     IValidator<UpdateProductRequest> updateValidator,
     IValidator<UpdateStockRequest> stockValidator,
@@ -63,6 +64,7 @@ public sealed class AdminProductService(
             request.Name, slug, request.Description, request.Price, request.StockQuantity, request.CategoryId, request.ImageUrl);
         db.Products.Add(product);
         await db.SaveChangesAsync(cancellationToken);
+        await cache.InvalidateAsync(cancellationToken);
 
         return await GetByIdAsync(product.Id, cancellationToken);
     }
@@ -88,6 +90,7 @@ public sealed class AdminProductService(
         }
 
         await db.SaveChangesAsync(cancellationToken);
+        await cache.InvalidateAsync(cancellationToken);
         return await GetByIdAsync(product.Id, cancellationToken);
     }
 
@@ -98,6 +101,7 @@ public sealed class AdminProductService(
 
         product.SetStock(request.StockQuantity);
         await db.SaveChangesAsync(cancellationToken);
+        await cache.InvalidateAsync(cancellationToken);
 
         return await GetByIdAsync(product.Id, cancellationToken);
     }
@@ -108,6 +112,7 @@ public sealed class AdminProductService(
         var product = await FindAsync(id, cancellationToken);
         product.Deactivate();
         await db.SaveChangesAsync(cancellationToken);
+        await cache.InvalidateAsync(cancellationToken);
     }
 
     private async Task<Product> FindAsync(Guid id, CancellationToken cancellationToken) =>

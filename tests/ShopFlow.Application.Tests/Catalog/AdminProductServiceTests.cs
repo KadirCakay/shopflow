@@ -10,13 +10,17 @@ namespace ShopFlow.Application.Tests.Catalog;
 public class AdminProductServiceTests : IAsyncLifetime
 {
     private readonly AppDbContext _db = TestDb.Create();
+    private readonly InMemoryCacheService _cacheStore = new();
     private readonly AdminProductService _sut;
     private Category _books = null!;
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     public AdminProductServiceTests()
     {
         _sut = new AdminProductService(
             _db,
+            new CatalogCache(_cacheStore),
             new CreateProductRequestValidator(),
             new UpdateProductRequestValidator(),
             new UpdateStockRequestValidator(),
@@ -89,4 +93,27 @@ public class AdminProductServiceTests : IAsyncLifetime
         updated.Price.ShouldBe(42.50m);
         updated.StockQuantity.ShouldBe(10);
     }
+
+    [Fact]
+    public async Task EveryChange_InvalidatesTheStorefrontCache()
+    {
+        var created = await _sut.CreateAsync(
+            new CreateProductRequest("Refactoring", null, "Martin Fowler", 700m, 10, _books.Id, null), Ct);
+        await _sut.UpdateAsync(
+            created.Id, new UpdateProductRequest("Refactoring", null, "2nd edition", 750m, _books.Id, null, true), Ct);
+        await _sut.SetStockAsync(created.Id, new UpdateStockRequest(3), Ct);
+        await _sut.DeactivateAsync(created.Id, Ct);
+
+        (await CatalogVersionAsync()).ShouldBe(4);
+    }
+
+    [Fact]
+    public async Task FailedChange_DoesNotInvalidateTheCache()
+    {
+        await Should.ThrowAsync<NotFoundException>(() => _sut.DeactivateAsync(Guid.NewGuid(), Ct));
+
+        (await CatalogVersionAsync()).ShouldBe(0);
+    }
+
+    private Task<long> CatalogVersionAsync() => _cacheStore.GetCounterAsync(CatalogCache.VersionKey, Ct);
 }
