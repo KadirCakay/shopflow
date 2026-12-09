@@ -1,16 +1,22 @@
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using ShopFlow.Application.Common.Interfaces;
 using ShopFlow.Domain.Catalog;
 using ShopFlow.Domain.Common;
+using ShopFlow.Infrastructure.Identity;
+using ShopFlow.Infrastructure.Persistence.Configurations;
 
 namespace ShopFlow.Infrastructure.Persistence;
 
 public sealed class AppDbContext(DbContextOptions<AppDbContext> options, TimeProvider timeProvider)
-    : DbContext(options), IAppDbContext
+    : IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>(options), IAppDbContext
 {
     public DbSet<Category> Categories => Set<Category>();
 
     public DbSet<Product> Products => Set<Product>();
+
+    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
 
     public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {
@@ -18,10 +24,11 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, TimePro
         return base.SaveChangesAsync(cancellationToken);
     }
 
-    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    protected override void OnModelCreating(ModelBuilder builder)
     {
-        base.OnModelCreating(modelBuilder);
-        modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
+        base.OnModelCreating(builder);
+        builder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
+        IdentityTableNames.Apply(builder);
     }
 
     /// <summary>Sets CreatedAt/UpdatedAt from the injected clock (never DateTime.Now) on every save.</summary>
