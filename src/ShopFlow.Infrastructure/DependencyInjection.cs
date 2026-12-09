@@ -8,6 +8,8 @@ using Microsoft.IdentityModel.Tokens;
 using ShopFlow.Application.Auth;
 using ShopFlow.Application.Common.Interfaces;
 using ShopFlow.Infrastructure.Identity;
+using ShopFlow.Infrastructure.Orders;
+using ShopFlow.Infrastructure.Payments;
 using ShopFlow.Infrastructure.Persistence;
 using ShopFlow.Infrastructure.Persistence.Seed;
 
@@ -32,6 +34,9 @@ public static class DependencyInjection
         services.Configure<SeedOptions>(configuration.GetSection(SeedOptions.SectionName));
         services.AddScoped<ISeeder, IdentitySeeder>();
         services.AddScoped<ISeeder, CatalogSeeder>();
+
+        services.AddScoped<IOrderNumberGenerator, OrderNumberGenerator>();
+        services.AddSingleton<IPaymentProvider, FakePaymentProvider>();
 
         services.AddIdentityAndJwt(configuration);
 
