@@ -4,6 +4,8 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using ShopFlow.Domain.Addresses;
 using ShopFlow.Domain.Carts;
 using ShopFlow.Domain.Catalog;
+using ShopFlow.Domain.Orders;
+using ShopFlow.Domain.Payments;
 
 namespace ShopFlow.Application.Common.Interfaces;
 
@@ -21,6 +23,10 @@ public interface IAppDbContext
     DbSet<Cart> Carts { get; }
 
     DbSet<Address> Addresses { get; }
+
+    DbSet<Order> Orders { get; }
+
+    DbSet<Payment> Payments { get; }
 
     DatabaseFacade Database { get; }
 
