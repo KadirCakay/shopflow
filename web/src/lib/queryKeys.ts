@@ -13,4 +13,7 @@ export const queryKeys = {
   adminProduct: (id: string) => ['admin', 'product', id] as const,
   adminOrders: (status: OrderStatus | '', page: number) => ['admin', 'orders', status, page] as const,
   adminOrder: (id: string) => ['admin', 'order', id] as const,
+  salesReport: (from: string, to: string) => ['admin', 'reports', 'sales', from, to] as const,
+  topProducts: (limit: number) => ['admin', 'reports', 'top-products', limit] as const,
+  lowStock: (threshold: number) => ['admin', 'reports', 'low-stock', threshold] as const,
 }

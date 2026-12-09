@@ -3,10 +3,13 @@ using ShopFlow.Application.Common.Interfaces;
 
 namespace ShopFlow.Application.Catalog;
 
-public sealed class CategoryService(IAppDbContext db)
+public sealed class CategoryService(IAppDbContext db, CatalogCache cache)
 {
-    /// <summary>Returns the category tree. Categories are few, so one query + in-memory grouping is simplest.</summary>
-    public async Task<IReadOnlyList<CategoryDto>> GetTreeAsync(CancellationToken cancellationToken)
+    /// <summary>Returns the category tree (cached). Categories are few, so one query + in-memory grouping is simplest.</summary>
+    public Task<IReadOnlyList<CategoryDto>> GetTreeAsync(CancellationToken cancellationToken) =>
+        cache.GetOrCreateAsync(CatalogCache.CategoryTreeName, LoadTreeAsync, cancellationToken);
+
+    private async Task<IReadOnlyList<CategoryDto>> LoadTreeAsync(CancellationToken cancellationToken)
     {
         var all = await db.Categories
             .AsNoTracking()

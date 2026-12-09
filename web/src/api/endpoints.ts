@@ -7,6 +7,7 @@ import type {
   CreateOrderRequest,
   CreateProductRequest,
   LoginRequest,
+  LowStockProduct,
   Order,
   OrderStatus,
   OrderSummary,
@@ -15,7 +16,9 @@ import type {
   ProductListItem,
   ProductQuery,
   RegisterRequest,
+  SalesReport,
   SaveAddressRequest,
+  TopProduct,
   UpdateProductRequest,
   User,
 } from '../types/api'
@@ -71,4 +74,7 @@ export const adminApi = {
   order: (id: string) => api<Order>(`/admin/orders/${id}`),
   ship: (id: string) => api<Order>(`/admin/orders/${id}/ship`, { method: 'POST' }),
   deliver: (id: string) => api<Order>(`/admin/orders/${id}/deliver`, { method: 'POST' }),
+  salesReport: (from: string, to: string) => api<SalesReport>(`/admin/reports/sales${toQueryString({ from, to })}`),
+  topProducts: (limit: number) => api<TopProduct[]>(`/admin/reports/top-products${toQueryString({ limit })}`),
+  lowStock: (threshold: number) => api<LowStockProduct[]>(`/admin/reports/low-stock${toQueryString({ threshold })}`),
 }

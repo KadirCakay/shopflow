@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc.Infrastructure;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 using ShopFlow.Api.Middleware;
 using ShopFlow.Api.OpenApi;
+using ShopFlow.Api.RateLimiting;
 using ShopFlow.Api.Services;
 using ShopFlow.Application.Common.Interfaces;
 
@@ -47,6 +48,7 @@ internal static class ServiceCollectionExtensions
             options.CustomizeProblemDetails = context =>
                 context.ProblemDetails.Extensions["traceId"] = context.HttpContext.TraceIdentifier);
         services.AddExceptionHandler<GlobalExceptionHandler>();
+        services.AddApiRateLimiting(configuration);
 
         return services;
     }

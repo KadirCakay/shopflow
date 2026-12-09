@@ -205,3 +205,33 @@ export interface CreateProductRequest {
 export interface UpdateProductRequest extends Omit<CreateProductRequest, 'stockQuantity'> {
   isActive: boolean
 }
+
+// ---- Admin reports ----
+export interface DailySales {
+  date: string // yyyy-MM-dd (UTC day)
+  orderCount: number
+  revenue: number
+}
+
+export interface SalesReport {
+  from: string
+  to: string
+  totalOrders: number
+  totalRevenue: number
+  days: DailySales[]
+}
+
+export interface TopProduct {
+  productId: string
+  name: string
+  slug: string
+  unitsSold: number
+  revenue: number
+}
+
+export interface LowStockProduct {
+  productId: string
+  name: string
+  slug: string
+  stockQuantity: number
+}

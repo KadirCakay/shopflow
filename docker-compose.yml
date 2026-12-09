@@ -17,6 +17,16 @@ services:
       timeout: 5s
       retries: 10
 
+  redis:
+    image: redis:8-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   api:
     build:
       context: .
@@ -27,10 +37,15 @@ services:
       Jwt__SigningKey: ${JWT_SIGNING_KEY:?Set JWT_SIGNING_KEY in .env}
       Seed__AdminPassword: ${SEED_ADMIN_PASSWORD:-}
       Seed__CustomerPassword: ${SEED_CUSTOMER_PASSWORD:-}
+      ConnectionStrings__Redis: redis:6379
+      # The API sits behind nginx: trust X-Forwarded-For so rate limiting sees the real client IP.
+      ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
     ports:
       - "8080:8080"
     depends_on:
       postgres:
+        condition: service_healthy
+      redis:
         condition: service_healthy
 
   web:

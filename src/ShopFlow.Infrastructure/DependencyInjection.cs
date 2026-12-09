@@ -3,21 +3,26 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using ShopFlow.Application.Auth;
 using ShopFlow.Application.Common.Interfaces;
+using ShopFlow.Infrastructure.Caching;
 using ShopFlow.Infrastructure.Identity;
 using ShopFlow.Infrastructure.Orders;
 using ShopFlow.Infrastructure.Payments;
 using ShopFlow.Infrastructure.Persistence;
 using ShopFlow.Infrastructure.Persistence.Seed;
+using ShopFlow.Infrastructure.Reports;
+using StackExchange.Redis;
 
 namespace ShopFlow.Infrastructure;
 
 public static class DependencyInjection
 {
     public const string ConnectionStringName = "Default";
+    public const string RedisConnectionStringName = "Redis";
 
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
@@ -38,10 +43,14 @@ public static class DependencyInjection
         services.AddScoped<IOrderNumberGenerator, OrderNumberGenerator>();
         services.AddSingleton<IPaymentProvider, FakePaymentProvider>();
 
+        services.AddScoped<IReportQueries, SqlReportQueries>();
+
+        services.AddRedisCache(configuration);
         services.AddIdentityAndJwt(configuration);
 
         services.AddHealthChecks()
-            .AddDbContextCheck<AppDbContext>("database");
+            .AddDbContextCheck<AppDbContext>("database")
+            .AddCheck<RedisHealthCheck>("redis", failureStatus: HealthStatus.Degraded);
 
         return services;
     }
@@ -50,6 +59,26 @@ public static class DependencyInjection
         options
             .UseNpgsql(connectionString, npgsql => npgsql.MigrationsAssembly(typeof(AppDbContext).Assembly.FullName))
             .UseSnakeCaseNamingConvention();
+
+    private static void AddRedisCache(this IServiceCollection services, IConfiguration configuration)
+    {
+        var connectionString = configuration.GetConnectionString(RedisConnectionStringName);
+        if (string.IsNullOrWhiteSpace(connectionString))
+        {
+            throw new InvalidOperationException(
+                $"Connection string '{RedisConnectionStringName}' is missing. Set ConnectionStrings__{RedisConnectionStringName} (see README).");
+        }
+
+        // One multiplexer for the whole app: it is thread-safe and keeps its connections open.
+        // AbortOnConnectFail = false: the API starts and reconnects in the background if Redis is down.
+        services.AddSingleton<IConnectionMultiplexer>(_ =>
+        {
+            var options = ConfigurationOptions.Parse(connectionString);
+            options.AbortOnConnectFail = false;
+            return ConnectionMultiplexer.Connect(options);
+        });
+        services.AddSingleton<ICacheService, RedisCacheService>();
+    }
 
     private static void AddIdentityAndJwt(this IServiceCollection services, IConfiguration configuration)
     {

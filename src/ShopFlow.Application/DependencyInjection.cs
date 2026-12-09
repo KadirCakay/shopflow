@@ -4,6 +4,7 @@ using ShopFlow.Application.Addresses;
 using ShopFlow.Application.Carts;
 using ShopFlow.Application.Catalog;
 using ShopFlow.Application.Orders;
+using ShopFlow.Application.Reports;
 
 namespace ShopFlow.Application;
 
@@ -13,6 +14,7 @@ public static class DependencyInjection
     {
         services.AddValidatorsFromAssembly(typeof(DependencyInjection).Assembly, includeInternalTypes: true);
 
+        services.AddScoped<CatalogCache>();
         services.AddScoped<CategoryService>();
         services.AddScoped<ProductService>();
         services.AddScoped<AdminProductService>();
@@ -20,6 +22,7 @@ public static class DependencyInjection
         services.AddScoped<AddressService>();
         services.AddScoped<OrderService>();
         services.AddScoped<AdminOrderService>();
+        services.AddScoped<ReportService>();
 
         return services;
     }

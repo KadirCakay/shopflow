@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using ShopFlow.Api.RateLimiting;
 using ShopFlow.Application.Auth;
 using ShopFlow.Application.Common.Interfaces;
 
@@ -21,8 +23,10 @@ public sealed class AuthController(IAuthService auth, ICurrentUser currentUser) 
     }
 
     [HttpPost("login")]
+    [EnableRateLimiting(RateLimitPolicies.Login)]
     [ProducesResponseType<AuthResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status429TooManyRequests)]
     public async Task<AuthResponse> LoginAsync(LoginRequest request, CancellationToken cancellationToken) =>
         await auth.LoginAsync(request, cancellationToken);
 

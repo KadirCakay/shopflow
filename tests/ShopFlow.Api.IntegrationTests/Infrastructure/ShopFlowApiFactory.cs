@@ -5,12 +5,13 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
 using ShopFlow.Application.Auth;
 using Testcontainers.PostgreSql;
+using Testcontainers.Redis;
 
 namespace ShopFlow.Api.IntegrationTests.Infrastructure;
 
 /// <summary>
-/// Boots the real API in memory against a throw-away PostgreSQL container.
-/// One container is shared by every test class in the collection; tests create their own
+/// Boots the real API in memory against throw-away PostgreSQL and Redis containers.
+/// The containers are shared by every test class in the collection; tests create their own
 /// users and products so they do not depend on each other.
 /// </summary>
 public sealed class ShopFlowApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
@@ -20,13 +21,15 @@ public sealed class ShopFlowApiFactory : WebApplicationFactory<Program>, IAsyncL
     public const string TestPassword = "Passw0rd!";
 
     private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:17-alpine").Build();
+    private readonly RedisContainer _redis = new RedisBuilder("redis:8-alpine").Build();
 
-    public async ValueTask InitializeAsync() => await _postgres.StartAsync();
+    public async ValueTask InitializeAsync() => await Task.WhenAll(_postgres.StartAsync(), _redis.StartAsync());
 
     public override async ValueTask DisposeAsync()
     {
         await base.DisposeAsync();
         await _postgres.DisposeAsync();
+        await _redis.DisposeAsync();
     }
 
     /// <summary>Registers a brand-new customer and returns a client that sends its access token.</summary>
@@ -56,11 +59,16 @@ public sealed class ShopFlowApiFactory : WebApplicationFactory<Program>, IAsyncL
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
+        // Connection strings are read while services are registered, before ConfigureAppConfiguration
+        // sources are visible to Program.cs, so they are passed as host settings.
         builder.UseSetting("ConnectionStrings:Default", _postgres.GetConnectionString());
+        builder.UseSetting("ConnectionStrings:Redis", _redis.GetConnectionString());
         builder.ConfigureAppConfiguration((_, config) =>
             config.AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["Serilog:MinimumLevel:Default"] = "Warning",
+                // Tests log in far more often than a person; RateLimitTests lowers this on its own host.
+                ["RateLimiting:Login:PermitLimit"] = "10000",
                 ["Jwt:SigningKey"] = "integration-tests-signing-key-0123456789abcdef",
                 ["Seed:AdminEmail"] = AdminEmail,
                 ["Seed:AdminPassword"] = AdminPassword,
