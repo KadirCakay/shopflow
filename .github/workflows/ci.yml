@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend (build + test)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Restore
+        run: dotnet restore ShopFlow.sln
+
+      - name: Build
+        run: dotnet build ShopFlow.sln --no-restore --configuration Release
+
+      # Integration tests use Testcontainers; GitHub's ubuntu runners ship with Docker.
+      - name: Test
+        run: dotnet test --solution ShopFlow.sln --no-build --configuration Release

@@ -1,0 +1,12 @@
+**/bin/
+**/obj/
+**/node_modules/
+**/dist/
+**/logs/
+**/TestResults/
+.git/
+.vs/
+.vscode/
+.idea/
+.env
+docs/
