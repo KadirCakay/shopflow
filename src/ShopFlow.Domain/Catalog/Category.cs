@@ -28,10 +28,4 @@ public sealed class Category : Entity
     public Guid? ParentId { get; private set; }
 
     public IReadOnlyCollection<Category> Children => _children;
-
-    public void Rename(string name, string slug)
-    {
-        Name = Guard.NotEmpty(name, nameof(Name), NameMaxLength);
-        Slug = Common.Slug.Ensure(slug);
-    }
 }
