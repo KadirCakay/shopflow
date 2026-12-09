@@ -100,6 +100,24 @@ public class OrderTests(ShopFlowApiFactory factory)
     }
 
     [Fact]
+    public async Task PlaceOrder_WithMissingJsonProperty_Returns400WithCamelCaseFieldKey()
+    {
+        var (shopper, addressId) = await NewShopperAsync();
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/orders")
+        {
+            // cardHolderName is missing: rejected by model binding before FluentValidation runs.
+            Content = JsonContent.Create(new { addressId, card = new { cardNumber = ShopperClient.SuccessCard, expiryMonth = 12, expiryYear = 2099, cvv = "123" } }),
+        };
+        request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+
+        var response = await shopper.Http.SendAsync(request, Ct);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        var problem = await response.Content.ReadFromJsonAsync<ValidationProblemDetails>(Ct);
+        problem!.Errors.ShouldContainKey("card.cardHolderName");
+    }
+
+    [Fact]
     public async Task PlaceOrder_WithCardFailingLuhn_Returns400()
     {
         var (shopper, addressId) = await NewShopperAsync();
