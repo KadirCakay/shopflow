@@ -1,14 +1,44 @@
 using Microsoft.EntityFrameworkCore;
 using ShopFlow.Application.Common.Interfaces;
+using ShopFlow.Domain.Catalog;
+using ShopFlow.Domain.Common;
 
 namespace ShopFlow.Infrastructure.Persistence;
 
-public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
+public sealed class AppDbContext(DbContextOptions<AppDbContext> options, TimeProvider timeProvider)
     : DbContext(options), IAppDbContext
 {
+    public DbSet<Category> Categories => Set<Category>();
+
+    public DbSet<Product> Products => Set<Product>();
+
+    public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    {
+        StampTimestamps();
+        return base.SaveChangesAsync(cancellationToken);
+    }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
+    }
+
+    /// <summary>Sets CreatedAt/UpdatedAt from the injected clock (never DateTime.Now) on every save.</summary>
+    private void StampTimestamps()
+    {
+        var now = timeProvider.GetUtcNow().UtcDateTime;
+        foreach (var entry in ChangeTracker.Entries<IHasTimestamps>())
+        {
+            if (entry.State == EntityState.Added)
+            {
+                entry.Property(e => e.CreatedAt).CurrentValue = now;
+                entry.Property(e => e.UpdatedAt).CurrentValue = now;
+            }
+            else if (entry.State == EntityState.Modified)
+            {
+                entry.Property(e => e.UpdatedAt).CurrentValue = now;
+            }
+        }
     }
 }

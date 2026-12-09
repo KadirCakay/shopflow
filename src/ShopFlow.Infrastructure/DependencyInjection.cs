@@ -3,6 +3,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using ShopFlow.Application.Common.Interfaces;
 using ShopFlow.Infrastructure.Persistence;
+using ShopFlow.Infrastructure.Persistence.Seed;
 
 namespace ShopFlow.Infrastructure;
 
@@ -20,6 +21,9 @@ public static class DependencyInjection
         services.AddScoped<IAppDbContext>(sp => sp.GetRequiredService<AppDbContext>());
 
         services.AddSingleton(TimeProvider.System);
+
+        services.Configure<DatabaseOptions>(configuration.GetSection(DatabaseOptions.SectionName));
+        services.AddScoped<ISeeder, CatalogSeeder>();
 
         services.AddHealthChecks()
             .AddDbContextCheck<AppDbContext>("database");

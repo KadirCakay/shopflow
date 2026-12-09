@@ -13,6 +13,6 @@ internal sealed class DesignTimeDbContextFactory : IDesignTimeDbContextFactory<A
     {
         var options = new DbContextOptionsBuilder<AppDbContext>();
         DependencyInjection.ConfigureDbContext(options, "Host=localhost;Database=shopflow_design");
-        return new AppDbContext(options.Options);
+        return new AppDbContext(options.Options, TimeProvider.System);
     }
 }
