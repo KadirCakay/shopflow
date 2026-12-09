@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Infrastructure;
+using ShopFlow.Domain.Catalog;
 
 namespace ShopFlow.Application.Common.Interfaces;
 
@@ -11,6 +12,10 @@ namespace ShopFlow.Application.Common.Interfaces;
 /// </summary>
 public interface IAppDbContext
 {
+    DbSet<Category> Categories { get; }
+
+    DbSet<Product> Products { get; }
+
     DatabaseFacade Database { get; }
 
     ChangeTracker ChangeTracker { get; }
