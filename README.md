@@ -10,24 +10,33 @@ A full-stack e-commerce and order management platform: product catalog, cart, st
 
 ![Demo: browse, add to cart, pay and manage the order as admin](docs/images/demo.gif)
 
-| Catalog | Checkout | Order |
+| Home | Catalog | Product |
 |---|---|---|
-| ![Product list with filters](docs/images/products.png) | ![Checkout with address and fake card](docs/images/checkout.png) | ![Order detail with status timeline](docs/images/order.png) |
+| ![Home page with offers, category tiles and product rows](docs/images/home.png) | ![Product list with sidebar filters](docs/images/products.png) | ![Product page with buy box](docs/images/product-detail.png) |
+
+| Reviews | Checkout | Order |
+|---|---|---|
+| ![Rating summary and customer reviews](docs/images/reviews.png) | ![Checkout with steps, address and fake card](docs/images/checkout.png) | ![Order confirmation with status timeline](docs/images/order.png) |
 
 | Admin dashboard | Admin orders | Mobile |
 |---|---|---|
 | ![Sales dashboard](docs/images/admin-dashboard.png) | ![Order management](docs/images/admin-orders.png) | ![Mobile product list](docs/images/mobile-products.png) |
 
-More: [home](docs/images/home.png) · [product detail](docs/images/product-detail.png) · [cart](docs/images/cart.png) · [admin products](docs/images/admin-products.png)
+More: [cart](docs/images/cart.png) · [admin products](docs/images/admin-products.png). Product photos are public domain (CC0 / Public Domain Mark), see [docs/IMAGE_CREDITS.md](docs/IMAGE_CREDITS.md); brands are fictional.
 
 ---
 
 ## Features
 
 **Customers**
-- Product catalog with text search, category filter (including sub-categories), price range, sorting and pagination. Filters live in the URL, so links can be shared.
+- Storefront in the style of large marketplaces: header search with live suggestions, category mega menu, hero carousel, deal / top-rated / new-arrival rows, recently viewed products, mobile drawer menu. 40 demo products with real photos.
+- Product catalog with text search (name, description, brand), category filter (including sub-categories), brand facets with counts, price range, minimum star rating, in-stock and on-sale filters, sorting (newest, rating, biggest discount, price, name) and pagination. Filters live in the URL and show as removable chips.
+- Product page: image zoom, discount and savings, delivery estimate, quantity stepper, *Buy now*, similar products.
+- **Reviews and ratings:** 1–5 stars with a star distribution; only customers who bought the product can review it, once.
+- **Favorites** (wish list) with a heart on every product card; *save for later* from the cart.
+- **Discounts:** an optional original price (`ListPrice`) shows a strike-through price and a `-20%` badge; the cart totals what you save.
 - Cart with live totals at current prices; unavailable items are flagged.
-- Address book.
+- Account area: orders, favorites and an address book (add, edit, delete).
 - Checkout: stock is reserved in one database transaction, the card is charged, the order is paid or cancelled.
 - Order history with a status timeline; cancellation (a paid order is refunded and the stock returns).
 - JWT sign-in with silent token refresh.
@@ -144,8 +153,11 @@ Their recent versions moved to commercial licenses. More importantly, the projec
 - **Time:** `DateTime.Now` is never used; `TimeProvider` is injected and every timestamp is UTC.
 - **IDs** are UUID v7 (time-ordered: no index fragmentation, generated in memory).
 - **Money** is always `decimal`, stored as `numeric(18,2)`.
+- **Ratings are computed, not stored.** A product's average and review count come from a correlated subquery over `reviews` in the same SQL statement. A denormalised `rating` column on `products` would have to be updated in the same transaction as every review, which would also bump the product's `xmin` and make checkouts of that product retry for no reason. The cached catalog keeps reads cheap; a new review invalidates the cache.
+- **Only buyers can review**, checked against paid, shipped or delivered orders; a unique `(product_id, user_id)` index stops a second review even when two requests race.
+- **Discounts are a domain rule:** `ListPrice` must be higher than `Price` (or empty), enforced by `Product.ChangePrice`, the validator and a database check constraint.
 
-The full decision log (73 entries, with alternatives considered) is in [docs/PROGRESS.md](docs/PROGRESS.md#kararlar) (Turkish).
+The full decision log (89 entries, with alternatives considered) is in [docs/PROGRESS.md](docs/PROGRESS.md#kararlar) (Turkish).
 
 ## Getting Started
 
@@ -211,11 +223,11 @@ cd web && npm test                    # frontend tests
 
 | Project | What it covers | Count |
 |---|---|---|
-| `ShopFlow.Domain.Tests` | Stock and price rules, cart merging, the order state machine (every valid and invalid transition), Luhn, architecture rules | 87 |
-| `ShopFlow.Application.Tests` | Services with NSubstitute mocks: failed payment restores stock, idempotent replays, cache invalidation, outbox, validators | 105 |
-| `ShopFlow.Api.IntegrationTests` | Real HTTP against the API with **Testcontainers** (PostgreSQL, Redis, RabbitMQ): end-to-end checkout, 10-way concurrency race, 401/403/404 rules, rate limiting, reports, outbox → RabbitMQ, card data never stored | 60 |
+| `ShopFlow.Domain.Tests` | Stock and price rules (incl. list price), cart merging, the order state machine (every valid and invalid transition), reviews, favorites, Luhn, architecture rules | 111 |
+| `ShopFlow.Application.Tests` | Services on EF Core in-memory with NSubstitute mocks: failed payment restores stock, idempotent replays, cache invalidation, outbox, catalog filters and sorts, review eligibility, favorites, validators | 150 |
+| `ShopFlow.Api.IntegrationTests` | Real HTTP against the API with **Testcontainers** (PostgreSQL, Redis, RabbitMQ): end-to-end checkout, 10-way concurrency race, 401/403/404 rules, rate limiting, reports, outbox → RabbitMQ, card data never stored, buyers-only reviews, favorites, brand/rating filters, every seeded image file exists | 73 |
 | `ShopFlow.Worker.Tests` | Confirmation e-mail rendering | 2 |
-| `web` (Vitest + RTL) | API client token refresh (single-flight), Luhn, address form validation, order timeline, pagination | 25 |
+| `web` (Vitest + RTL) | API client token refresh (single-flight), URL ↔ filter parsing, product card (discount, guest redirect, add to cart), review form, Luhn, address form, order timeline, pagination | 48 |
 
 Test names follow `Method_Condition_ExpectedResult`, e.g. `DecreaseStock_WhenQuantityExceedsStock_ThrowsDomainException`. CI (GitHub Actions) runs build, all tests, lint and the frontend build on every push and pull request.
 
@@ -228,7 +240,9 @@ The OpenAPI document is at `/openapi/v1.json`, and an interactive reference (Sca
 | Area | Endpoints |
 |---|---|
 | Auth | `POST /api/auth/register`, `/login` (rate limited), `/refresh`; `GET /api/auth/me` |
-| Catalog | `GET /api/categories`, `GET /api/products?search=&categoryId=&minPrice=&maxPrice=&sort=&page=&pageSize=`, `GET /api/products/{slug}` |
+| Catalog | `GET /api/categories`, `GET /api/products?search=&categoryId=&minPrice=&maxPrice=&brand=&brand=&minRating=&inStock=&onSale=&sort=&page=&pageSize=`, `GET /api/products/{slug}`, `GET /api/brands?categoryId=&search=` |
+| Reviews | `GET /api/products/{slug}/reviews?sort=newest\|highest\|lowest&page=`, `GET .../reviews/eligibility`, `POST .../reviews` (buyers only, once) |
+| Favorites | `GET /api/favorites`, `GET /api/favorites/ids`, `PUT/DELETE /api/favorites/{productId}` (idempotent) |
 | Cart | `GET/DELETE /api/cart`, `POST /api/cart/items`, `PUT/DELETE /api/cart/items/{productId}` |
 | Addresses | `GET/POST /api/addresses`, `PUT/DELETE /api/addresses/{id}` |
 | Orders | `POST /api/orders` (header `Idempotency-Key`), `GET /api/orders`, `GET /api/orders/{id}`, `POST /api/orders/{id}/cancel` |
@@ -254,6 +268,7 @@ This project was built with **Claude Code** (an AI coding agent) working from a 
 3. **nginx kept sending traffic to a dead container.** `proxy_pass http://api:8080` resolves the host name once at startup, so after the API container was recreated the shop returned `502`. Found during a Docker run; fixed with Docker's DNS resolver and a variable upstream that is re-resolved every 10 seconds.
 4. **The log contradicted the response.** The request-logging middleware was registered inside the exception handler, so a `404` sent to the client was logged as `500`. Fixed by reordering the pipeline, which is now documented in code.
 5. **Validation keys were inconsistent.** FluentValidation errors were camelCase, but ASP.NET model-binding errors were PascalCase (`Card.CardHolderName`). A manual smoke test spotted it; a regression test and a custom `InvalidModelStateResponseFactory` fixed it.
+6. **A refactoring silently emptied a list.** While building the product page, a variable was renamed with a search-and-replace, which turned `items.filter((item) => item.id !== product.id)` into `item.id !== item.id`: always false, so the "Similar products" row disappeared without any error. Type-checking, lint and the unit tests all passed; a screenshot review of the running app caught it. The same review found a broken photo (the slug of "Chef's Knife" is `chef-s-knife`), which is now guarded by an integration test that checks every seeded image file exists.
 
 ## Roadmap
 
@@ -266,7 +281,7 @@ This project was built with **Claude Code** (an AI coding agent) working from a 
 - [ ] PostgreSQL full-text search or `pg_trgm` index for product search (currently `ILIKE`).
 - [ ] Migration bundle in the deployment pipeline instead of migrating on startup.
 - [ ] Time-zone aware reports (days are UTC today).
-- [ ] Product images upload, reviews, coupons.
+- [ ] Product image upload and multiple images per product; coupons; review moderation and "was this helpful?" votes.
 
 ## License
 

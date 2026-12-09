@@ -75,11 +75,17 @@ erDiagram
     ORDER ||--|{ ORDER_ITEM : contains
     ORDER ||--o{ PAYMENT : "paid by"
     USER ||--o{ REFRESH_TOKEN : has
+    PRODUCT ||--o{ REVIEW : "rated in"
+    USER ||--o{ REVIEW : writes
+    USER ||--o{ FAVORITE : saves
+    PRODUCT ||--o{ FAVORITE : "saved as"
 
     PRODUCT {
         uuid id
         string slug UK
+        string brand "nullable, indexed"
         decimal price "numeric(18,2), >= 0"
+        decimal list_price "nullable, > price (discount)"
         int stock_quantity ">= 0"
         bool is_active
         uint xmin "concurrency token"
@@ -99,6 +105,17 @@ erDiagram
         int quantity
         decimal line_total
     }
+    REVIEW {
+        uuid product_id "unique with user_id"
+        uuid user_id
+        int rating "1-5 (CHECK)"
+        string author_name "Ada L."
+        string comment
+    }
+    FAVORITE {
+        uuid user_id "unique with product_id"
+        uuid product_id
+    }
     PAYMENT {
         decimal amount
         string status
@@ -109,6 +126,7 @@ erDiagram
 
 - **Aggregates:** `Cart` owns its `CartItem`s and `Order` owns its `OrderItem`s; items are changed only through the root (`cart.AddItem`, `Order.Create`).
 - **Encapsulation:** every setter is private. `Product.DecreaseStock` rejects a quantity larger than the stock, and `Product.ChangePrice` rejects negative prices. The database repeats the most important rules as `CHECK` constraints.
+- **Reviews** belong to a product and a user. Who may review (buyers only, once) needs orders, so the application layer (`ReviewService`) decides it; the `Review` entity guards its own data (rating 1–5, required comment). Ratings shown on products are computed with a subquery, never stored on `products` (see README, *Smaller decisions*).
 - **Users** live in Infrastructure (`ApplicationUser : IdentityUser<Guid>`); the Domain knows a user only as a `Guid UserId`.
 
 ## 4. Order state machine
@@ -216,15 +234,18 @@ sequenceDiagram
 ```
 web/src
 ├── api/          client.ts (fetch wrapper, single-flight token refresh), endpoints.ts, tokenStore.ts
-├── features/     catalog, cart, checkout, orders, auth, admin (pages + feature components)
-├── components/   shared UI: Layout, Pagination, States (loading/error/empty), StatusBadge...
-├── hooks/        useDebouncedValue
+├── features/     catalog, cart, checkout, orders, reviews, favorites, account, auth, admin
+├── components/   shared UI: layout/ (header, search box, mega menu, mobile drawer, footer), Icons,
+│                 StarRating, Price, Toast, Skeleton, QuantityStepper, Pagination, States...
+├── hooks/        useDebouncedValue, useClickOutside, usePageTitle
 ├── lib/          formatting, Luhn, query keys, error messages
 ├── routes/       router.tsx (guards, lazy admin routes)
 └── types/        API types (no `any`)
 ```
 
-- **Server state** lives in TanStack Query (`lib/queryKeys.ts` centralises cache keys and invalidation). The only global client state is the session (`AuthContext`).
+- **Server state** lives in TanStack Query (`lib/queryKeys.ts` centralises cache keys and invalidation). Global client state is the session (`AuthContext`) plus short-lived toast notifications (`ToastProvider`); recently viewed products are kept in `localStorage` through `useSyncExternalStore`.
+- **Catalog filters live in the URL** (`features/catalog/productFilters.ts` parses and writes them, with unit tests), so every filtered list can be bookmarked and the back button works.
+- **Favorites** use an optimistic update: the heart changes at once and is rolled back if the request fails.
 - **Tokens:** the access token is kept in memory and the refresh token in `localStorage`. A `401` triggers one shared refresh call, then the request is retried.
 - **Forms:** React Hook Form + Zod schemas mirror the server rules (Luhn, postal code). Server-side field errors are mapped back onto the form fields.
 - Admin pages are lazy-loaded, so customers never download admin code or the chart library.
