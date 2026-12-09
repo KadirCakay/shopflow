@@ -21,6 +21,9 @@ internal sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
 
         builder.HasIndex(p => p.Slug).IsUnique();
 
+        // Default storefront sort is "newest": WHERE is_active ORDER BY created_at DESC.
+        builder.HasIndex(p => new { p.IsActive, p.CreatedAt });
+
         builder.HasOne(p => p.Category)
             .WithMany()
             .HasForeignKey(p => p.CategoryId)

@@ -27,6 +27,15 @@ internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
         // The same key may be used by different users, but never twice by the same user.
         builder.HasIndex(o => new { o.UserId, o.IdempotencyKey }).IsUnique();
 
+        // "My orders": WHERE user_id = @me ORDER BY created_at DESC → read the index backwards, no sort.
+        builder.HasIndex(o => new { o.UserId, o.CreatedAt });
+
+        // Admin list: WHERE status = @status ORDER BY created_at DESC (status first: it is the equality filter).
+        builder.HasIndex(o => new { o.Status, o.CreatedAt });
+
+        // Sales report: range filter on paid_at. Partial index: unpaid orders (paid_at IS NULL) are left out.
+        builder.HasIndex(o => o.PaidAt).HasFilter("paid_at IS NOT NULL");
+
         builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(o => o.UserId).OnDelete(DeleteBehavior.Restrict);
 
         // Owned type: the address columns live in the orders table (shipping_address_city, ...).
