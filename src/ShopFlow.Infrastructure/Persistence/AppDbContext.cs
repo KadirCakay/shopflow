@@ -6,8 +6,10 @@ using ShopFlow.Domain.Addresses;
 using ShopFlow.Domain.Carts;
 using ShopFlow.Domain.Catalog;
 using ShopFlow.Domain.Common;
+using ShopFlow.Domain.Favorites;
 using ShopFlow.Domain.Orders;
 using ShopFlow.Domain.Payments;
+using ShopFlow.Domain.Reviews;
 using ShopFlow.Infrastructure.Identity;
 using ShopFlow.Infrastructure.Messaging;
 using ShopFlow.Infrastructure.Orders;
@@ -29,6 +31,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, TimePro
     public DbSet<Order> Orders => Set<Order>();
 
     public DbSet<Payment> Payments => Set<Payment>();
+
+    public DbSet<Review> Reviews => Set<Review>();
+
+    public DbSet<Favorite> Favorites => Set<Favorite>();
 
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
 

@@ -40,6 +40,7 @@ public static class DependencyInjection
         services.Configure<SeedOptions>(configuration.GetSection(SeedOptions.SectionName));
         services.AddScoped<ISeeder, IdentitySeeder>();
         services.AddScoped<ISeeder, CatalogSeeder>();
+        services.AddScoped<ISeeder, ReviewSeeder>();
 
         services.AddScoped<IOrderNumberGenerator, OrderNumberGenerator>();
         services.AddSingleton<IPaymentProvider, FakePaymentProvider>();

@@ -136,4 +136,57 @@ public class ProductTests
         product.Activate();
         product.IsActive.ShouldBeTrue();
     }
+
+    [Fact]
+    public void ChangePrice_WithListPriceAbovePrice_MarksProductDiscounted()
+    {
+        var product = CreateProduct();
+
+        product.ChangePrice(80m, listPrice: 100m);
+
+        product.Price.ShouldBe(80m);
+        product.ListPrice.ShouldBe(100m);
+        product.IsDiscounted.ShouldBeTrue();
+    }
+
+    [Theory]
+    [InlineData(100)]
+    [InlineData(50)]
+    public void ChangePrice_WithListPriceNotAbovePrice_ThrowsDomainException(decimal listPrice)
+    {
+        var product = CreateProduct();
+
+        Should.Throw<DomainException>(() => product.ChangePrice(100m, listPrice));
+        product.ListPrice.ShouldBeNull();
+    }
+
+    [Fact]
+    public void ChangePrice_WithoutListPrice_RemovesDiscount()
+    {
+        var product = CreateProduct();
+        product.ChangePrice(80m, listPrice: 100m);
+
+        product.ChangePrice(90m);
+
+        product.ListPrice.ShouldBeNull();
+        product.IsDiscounted.ShouldBeFalse();
+    }
+
+    [Theory]
+    [InlineData(null, null)]
+    [InlineData("  ", null)]
+    [InlineData(" Nordbyte ", "Nordbyte")]
+    public void Constructor_NormalizesBrand(string? brand, string? expected)
+    {
+        var product = new Product("Name", "name", "Description", 10m, 1, Guid.NewGuid(), brand: brand);
+
+        product.Brand.ShouldBe(expected);
+    }
+
+    [Fact]
+    public void Constructor_WithTooLongBrand_ThrowsDomainException()
+    {
+        Should.Throw<DomainException>(() =>
+            new Product("Name", "name", "Description", 10m, 1, Guid.NewGuid(), brand: new string('b', Product.BrandMaxLength + 1)));
+    }
 }

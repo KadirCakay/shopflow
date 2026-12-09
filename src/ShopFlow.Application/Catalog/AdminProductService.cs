@@ -33,14 +33,15 @@ public sealed class AdminProductService(
         {
             var term = query.Search.Trim().ToLowerInvariant();
 #pragma warning disable CA1862 // ToLower().Contains() is translated to SQL; the StringComparison overload is not.
-            products = products.Where(p => p.Name.ToLower().Contains(term) || p.Slug.Contains(term));
+            products = products.Where(p =>
+                p.Name.ToLower().Contains(term) || p.Slug.Contains(term) || (p.Brand != null && p.Brand.ToLower().Contains(term)));
 #pragma warning restore CA1862
         }
 
         return await products
             .OrderBy(p => p.Name).ThenBy(p => p.Id)
             .Select(p => new AdminProductListItemDto(
-                p.Id, p.Name, p.Slug, p.Price, p.StockQuantity, p.IsActive, p.Category!.Name, p.UpdatedAt))
+                p.Id, p.Name, p.Slug, p.Brand, p.Price, p.ListPrice, p.StockQuantity, p.IsActive, p.Category!.Name, p.UpdatedAt))
             .ToPagedResultAsync(query.Page, query.PageSize, cancellationToken);
     }
 
@@ -48,7 +49,7 @@ public sealed class AdminProductService(
         await db.Products
             .AsNoTracking()
             .Where(p => p.Id == id)
-            .Select(ProductMappings.ToDetail)
+            .Select(ProductMappings.ToDetail(db.Reviews))
             .FirstOrDefaultAsync(cancellationToken)
         ?? throw new NotFoundException("Product", id);
 
@@ -61,7 +62,8 @@ public sealed class AdminProductService(
         await EnsureSlugIsFreeAsync(slug, excludeProductId: null, cancellationToken);
 
         var product = new Product(
-            request.Name, slug, request.Description, request.Price, request.StockQuantity, request.CategoryId, request.ImageUrl);
+            request.Name, slug, request.Description, request.Price, request.StockQuantity, request.CategoryId, request.ImageUrl,
+            request.Brand, request.ListPrice);
         db.Products.Add(product);
         await db.SaveChangesAsync(cancellationToken);
         await cache.InvalidateAsync(cancellationToken);
@@ -78,8 +80,8 @@ public sealed class AdminProductService(
         var slug = request.Slug ?? Slug.FromText(request.Name);
         await EnsureSlugIsFreeAsync(slug, product.Id, cancellationToken);
 
-        product.UpdateDetails(request.Name, slug, request.Description, request.CategoryId, request.ImageUrl);
-        product.ChangePrice(request.Price);
+        product.UpdateDetails(request.Name, slug, request.Description, request.CategoryId, request.ImageUrl, request.Brand);
+        product.ChangePrice(request.Price, request.ListPrice);
         if (request.IsActive)
         {
             product.Activate();

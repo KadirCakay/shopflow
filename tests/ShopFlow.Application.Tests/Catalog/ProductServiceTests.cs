@@ -164,7 +164,7 @@ public class ProductServiceTests : IAsyncLifetime
     private async Task RenameAsync(string slug, string newName)
     {
         var product = await _db.Products.SingleAsync(p => p.Slug == slug);
-        product.UpdateDetails(newName, product.Slug, product.Description, product.CategoryId, product.ImageUrl);
+        product.UpdateDetails(newName, product.Slug, product.Description, product.CategoryId, product.ImageUrl, product.Brand);
         await _db.SaveChangesAsync();
     }
 }

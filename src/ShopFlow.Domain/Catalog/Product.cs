@@ -11,6 +11,7 @@ public sealed class Product : Entity, IHasTimestamps
     public const int NameMaxLength = 200;
     public const int DescriptionMaxLength = 4000;
     public const int ImageUrlMaxLength = 500;
+    public const int BrandMaxLength = 100;
 
     public Product(
         string name,
@@ -19,10 +20,12 @@ public sealed class Product : Entity, IHasTimestamps
         decimal price,
         int stockQuantity,
         Guid categoryId,
-        string? imageUrl = null)
+        string? imageUrl = null,
+        string? brand = null,
+        decimal? listPrice = null)
     {
-        SetDetails(name, slug, description, categoryId, imageUrl);
-        Price = Guard.NotNegative(price, nameof(Price));
+        SetDetails(name, slug, description, categoryId, imageUrl, brand);
+        ChangePrice(price, listPrice);
         StockQuantity = EnsureValidStock(stockQuantity);
         IsActive = true;
     }
@@ -39,6 +42,14 @@ public sealed class Product : Entity, IHasTimestamps
     public string Description { get; private set; } = null!;
 
     public decimal Price { get; private set; }
+
+    /// <summary>
+    /// The original price, shown struck through next to <see cref="Price"/> while the product is discounted.
+    /// Null when there is no discount; otherwise always greater than <see cref="Price"/>.
+    /// </summary>
+    public decimal? ListPrice { get; private set; }
+
+    public string? Brand { get; private set; }
 
     public int StockQuantity { get; private set; }
 
@@ -63,10 +74,26 @@ public sealed class Product : Entity, IHasTimestamps
 
     public bool IsInStock => StockQuantity > 0;
 
-    public void UpdateDetails(string name, string slug, string description, Guid categoryId, string? imageUrl) =>
-        SetDetails(name, slug, description, categoryId, imageUrl);
+    public bool IsDiscounted => ListPrice is not null;
 
-    public void ChangePrice(decimal newPrice) => Price = Guard.NotNegative(newPrice, "Price");
+    public void UpdateDetails(string name, string slug, string description, Guid categoryId, string? imageUrl, string? brand) =>
+        SetDetails(name, slug, description, categoryId, imageUrl, brand);
+
+    /// <summary>
+    /// Sets the selling price and, for a discount, the original list price. Both change together so the
+    /// rule "list price &gt; price" can never be broken by changing one of them. Pass no list price to end a discount.
+    /// </summary>
+    public void ChangePrice(decimal newPrice, decimal? listPrice = null)
+    {
+        Guard.NotNegative(newPrice, "Price");
+        if (listPrice is { } original && original <= newPrice)
+        {
+            throw new DomainException("List price must be greater than the price; leave it empty when there is no discount.");
+        }
+
+        Price = newPrice;
+        ListPrice = listPrice;
+    }
 
     public void DecreaseStock(int quantity)
     {
@@ -97,7 +124,7 @@ public sealed class Product : Entity, IHasTimestamps
     private static int EnsureValidStock(int quantity) =>
         quantity < 0 ? throw new DomainException("Stock quantity cannot be negative.") : quantity;
 
-    private void SetDetails(string name, string slug, string description, Guid categoryId, string? imageUrl)
+    private void SetDetails(string name, string slug, string description, Guid categoryId, string? imageUrl, string? brand)
     {
         if (categoryId == Guid.Empty)
         {
@@ -112,5 +139,6 @@ public sealed class Product : Entity, IHasTimestamps
             : throw new DomainException($"Description must be at most {DescriptionMaxLength} characters.");
         CategoryId = categoryId;
         ImageUrl = string.IsNullOrWhiteSpace(imageUrl) ? null : imageUrl.Trim();
+        Brand = string.IsNullOrWhiteSpace(brand) ? null : Guard.NotEmpty(brand, nameof(Brand), BrandMaxLength);
     }
 }

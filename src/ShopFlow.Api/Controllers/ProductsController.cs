@@ -17,6 +17,16 @@ public sealed class ProductsController(ProductService products) : ControllerBase
         CancellationToken cancellationToken) =>
         await products.GetProductsAsync(query, cancellationToken);
 
+    /// <summary>Brands of the active products matching a category and search, with product counts (for filters).</summary>
+    [HttpGet("~/api/brands")]
+    [ProducesResponseType<IReadOnlyList<BrandFacetDto>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    public async Task<IReadOnlyList<BrandFacetDto>> GetBrandsAsync(
+        [FromQuery] Guid? categoryId,
+        [FromQuery] string? search,
+        CancellationToken cancellationToken) =>
+        await products.GetBrandsAsync(categoryId, search, cancellationToken);
+
     [HttpGet("{slug}")]
     [ProducesResponseType<ProductDetailDto>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
