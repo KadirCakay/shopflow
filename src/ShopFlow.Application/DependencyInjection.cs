@@ -1,5 +1,7 @@
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
+using ShopFlow.Application.Addresses;
+using ShopFlow.Application.Carts;
 using ShopFlow.Application.Catalog;
 
 namespace ShopFlow.Application;
@@ -13,6 +15,8 @@ public static class DependencyInjection
         services.AddScoped<CategoryService>();
         services.AddScoped<ProductService>();
         services.AddScoped<AdminProductService>();
+        services.AddScoped<CartService>();
+        services.AddScoped<AddressService>();
 
         return services;
     }
