@@ -4,8 +4,9 @@
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 
+# .editorconfig is part of the build: analyzer severities (TreatWarningsAsErrors) come from it.
 # Copy only project files first so `dotnet restore` is cached until dependencies change.
-COPY global.json Directory.Build.props Directory.Packages.props ./
+COPY global.json Directory.Build.props Directory.Packages.props .editorconfig ./
 COPY src/ShopFlow.Domain/ShopFlow.Domain.csproj src/ShopFlow.Domain/
 COPY src/ShopFlow.Application/ShopFlow.Application.csproj src/ShopFlow.Application/
 COPY src/ShopFlow.Infrastructure/ShopFlow.Infrastructure.csproj src/ShopFlow.Infrastructure/

@@ -1,0 +1,16 @@
+import type { OrderStatus, ProductQuery } from '../types/api'
+
+/** One place for TanStack Query cache keys, so invalidation always targets the right entries. */
+export const queryKeys = {
+  categories: ['categories'] as const,
+  products: (query: ProductQuery) => ['products', query] as const,
+  product: (slug: string) => ['product', slug] as const,
+  cart: ['cart'] as const,
+  addresses: ['addresses'] as const,
+  orders: (page: number) => ['orders', page] as const,
+  order: (id: string) => ['order', id] as const,
+  adminProducts: (search: string, page: number) => ['admin', 'products', search, page] as const,
+  adminProduct: (id: string) => ['admin', 'product', id] as const,
+  adminOrders: (status: OrderStatus | '', page: number) => ['admin', 'orders', status, page] as const,
+  adminOrder: (id: string) => ['admin', 'order', id] as const,
+}

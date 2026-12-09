@@ -2,6 +2,7 @@ using FluentValidation;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using ShopFlow.Api.Extensions;
 using ShopFlow.Application.Common.Exceptions;
 using ShopFlow.Domain.Common;
 
@@ -56,7 +57,7 @@ internal sealed partial class GlobalExceptionHandler(
     private static ValidationProblemDetails CreateValidationProblem(ValidationException exception)
     {
         var errors = exception.Errors
-            .GroupBy(e => ToCamelCase(e.PropertyName))
+            .GroupBy(e => ValidationKeys.ToCamelCase(e.PropertyName))
             .ToDictionary(g => g.Key, g => g.Select(e => e.ErrorMessage).Distinct().ToArray());
 
         return new ValidationProblemDetails(errors)
@@ -65,10 +66,6 @@ internal sealed partial class GlobalExceptionHandler(
             Title = "One or more validation errors occurred.",
         };
     }
-
-    private static string ToCamelCase(string propertyName) =>
-        string.Join('.', propertyName.Split('.').Select(part =>
-            part.Length == 0 ? part : char.ToLowerInvariant(part[0]) + part[1..]));
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Unhandled exception while processing {Method} {Path}")]
     private static partial void LogUnhandled(ILogger logger, Exception exception, string method, string path);
