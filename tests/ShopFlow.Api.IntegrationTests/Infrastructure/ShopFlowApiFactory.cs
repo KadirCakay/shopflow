@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.Hosting;
@@ -5,12 +6,13 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
 using ShopFlow.Application.Auth;
 using Testcontainers.PostgreSql;
+using Testcontainers.RabbitMq;
 using Testcontainers.Redis;
 
 namespace ShopFlow.Api.IntegrationTests.Infrastructure;
 
 /// <summary>
-/// Boots the real API in memory against throw-away PostgreSQL and Redis containers.
+/// Boots the real API in memory against throw-away PostgreSQL, Redis and RabbitMQ containers.
 /// The containers are shared by every test class in the collection; tests create their own
 /// users and products so they do not depend on each other.
 /// </summary>
@@ -22,14 +24,20 @@ public sealed class ShopFlowApiFactory : WebApplicationFactory<Program>, IAsyncL
 
     private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:17-alpine").Build();
     private readonly RedisContainer _redis = new RedisBuilder("redis:8-alpine").Build();
+    private readonly RabbitMqContainer _rabbitMq = new RabbitMqBuilder("rabbitmq:4-management-alpine").Build();
 
-    public async ValueTask InitializeAsync() => await Task.WhenAll(_postgres.StartAsync(), _redis.StartAsync());
+    public async ValueTask InitializeAsync() =>
+        await Task.WhenAll(_postgres.StartAsync(), _redis.StartAsync(), _rabbitMq.StartAsync());
+
+    /// <summary>The broker the API publishes to, for tests that listen to integration events.</summary>
+    public Uri RabbitMqUri => new(_rabbitMq.GetConnectionString());
 
     public override async ValueTask DisposeAsync()
     {
         await base.DisposeAsync();
         await _postgres.DisposeAsync();
         await _redis.DisposeAsync();
+        await _rabbitMq.DisposeAsync();
     }
 
     /// <summary>Registers a brand-new customer and returns a client that sends its access token.</summary>
@@ -69,6 +77,11 @@ public sealed class ShopFlowApiFactory : WebApplicationFactory<Program>, IAsyncL
                 ["Serilog:MinimumLevel:Default"] = "Warning",
                 // Tests log in far more often than a person; RateLimitTests lowers this on its own host.
                 ["RateLimiting:Login:PermitLimit"] = "10000",
+                ["RabbitMq:Host"] = RabbitMqUri.Host,
+                ["RabbitMq:Port"] = RabbitMqUri.Port.ToString(CultureInfo.InvariantCulture),
+                ["RabbitMq:UserName"] = Uri.UnescapeDataString(RabbitMqUri.UserInfo.Split(':')[0]),
+                ["RabbitMq:Password"] = Uri.UnescapeDataString(RabbitMqUri.UserInfo.Split(':')[1]),
+                ["RabbitMq:OutboxPollInterval"] = "00:00:00.200",
                 ["Jwt:SigningKey"] = "integration-tests-signing-key-0123456789abcdef",
                 ["Seed:AdminEmail"] = AdminEmail,
                 ["Seed:AdminPassword"] = AdminPassword,

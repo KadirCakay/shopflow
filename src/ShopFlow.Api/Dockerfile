@@ -8,6 +8,7 @@ WORKDIR /src
 # Copy only project files first so `dotnet restore` is cached until dependencies change.
 COPY global.json Directory.Build.props Directory.Packages.props .editorconfig ./
 COPY src/ShopFlow.Domain/ShopFlow.Domain.csproj src/ShopFlow.Domain/
+COPY src/ShopFlow.Contracts/ShopFlow.Contracts.csproj src/ShopFlow.Contracts/
 COPY src/ShopFlow.Application/ShopFlow.Application.csproj src/ShopFlow.Application/
 COPY src/ShopFlow.Infrastructure/ShopFlow.Infrastructure.csproj src/ShopFlow.Infrastructure/
 COPY src/ShopFlow.Api/ShopFlow.Api.csproj src/ShopFlow.Api/

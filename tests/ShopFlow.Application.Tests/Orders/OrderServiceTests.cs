@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using ShopFlow.Application.Catalog;
+using ShopFlow.Contracts;
 using ShopFlow.Application.Common.Exceptions;
 using ShopFlow.Application.Common.Interfaces;
 using ShopFlow.Application.Orders;
@@ -27,6 +28,7 @@ public class OrderServiceTests : IAsyncLifetime
     private readonly IPaymentProvider _payments = Substitute.For<IPaymentProvider>();
     private readonly IOrderNumberGenerator _orderNumbers = Substitute.For<IOrderNumberGenerator>();
     private readonly InMemoryCacheService _cacheStore = new();
+    private readonly IOutbox _outbox = Substitute.For<IOutbox>();
     private OrderService _sut = null!;
     private Product _mouse = null!;
     private Product _keyboard = null!;
@@ -69,6 +71,7 @@ public class OrderServiceTests : IAsyncLifetime
             _payments,
             _orderNumbers,
             new CatalogCache(_cacheStore),
+            _outbox,
             clock,
             new CreateOrderRequestValidator(clock),
             new OrderListQueryValidator(),
@@ -121,6 +124,45 @@ public class OrderServiceTests : IAsyncLifetime
         (await ReloadAsync(_keyboard)).StockQuantity.ShouldBe(2);
         (await CartAsync()).IsEmpty.ShouldBeTrue();
         (await CatalogVersionAsync()).ShouldBe(1); // stock changed → storefront cache invalidated
+    }
+
+    [Fact]
+    public async Task CreateOrderAsync_WhenPaymentSucceeds_AddsOrderPlacedEventToOutbox()
+    {
+        await FillCartAsync((_mouse, 2), (_keyboard, 1));
+
+        var result = await _sut.CreateOrderAsync(Request(), "key-1", Ct);
+
+        _outbox.Received(1).Add(
+            OrderPlaced.RoutingKey,
+            Arg.Is<OrderPlaced>(e =>
+                e.OrderId == result.Order.Id &&
+                e.OrderNumber == result.Order.OrderNumber &&
+                e.CustomerEmail == "ada@test.local" &&
+                e.TotalAmount == 450m &&
+                e.Lines.Count == 2 &&
+                e.PlacedAtUtc == TestDb.Now));
+    }
+
+    [Fact]
+    public async Task CreateOrderAsync_WhenPaymentFails_DoesNotPublishOrderPlaced()
+    {
+        await FillCartAsync((_mouse, 1));
+
+        await _sut.CreateOrderAsync(Request(DeclinedCard), "key-1", Ct);
+
+        _outbox.DidNotReceiveWithAnyArgs().Add(Arg.Any<string>(), Arg.Any<OrderPlaced>());
+    }
+
+    [Fact]
+    public async Task CreateOrderAsync_ReplayWithSameKey_DoesNotPublishAgain()
+    {
+        await FillCartAsync((_mouse, 1));
+
+        await _sut.CreateOrderAsync(Request(), "key-1", Ct);
+        await _sut.CreateOrderAsync(Request(), "key-1", Ct);
+
+        _outbox.Received(1).Add(OrderPlaced.RoutingKey, Arg.Any<OrderPlaced>());
     }
 
     [Fact]

@@ -10,6 +10,7 @@ using ShopFlow.Application.Auth;
 using ShopFlow.Application.Common.Interfaces;
 using ShopFlow.Infrastructure.Caching;
 using ShopFlow.Infrastructure.Identity;
+using ShopFlow.Infrastructure.Messaging;
 using ShopFlow.Infrastructure.Orders;
 using ShopFlow.Infrastructure.Payments;
 using ShopFlow.Infrastructure.Persistence;
@@ -46,6 +47,7 @@ public static class DependencyInjection
         services.AddScoped<IReportQueries, SqlReportQueries>();
 
         services.AddRedisCache(configuration);
+        services.AddMessaging(configuration);
         services.AddIdentityAndJwt(configuration);
 
         services.AddHealthChecks()
@@ -78,6 +80,22 @@ public static class DependencyInjection
             return ConnectionMultiplexer.Connect(options);
         });
         services.AddSingleton<ICacheService, RedisCacheService>();
+    }
+
+    private static void AddMessaging(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddOptions<RabbitMqOptions>()
+            .Bind(configuration.GetSection(RabbitMqOptions.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
+        services.AddScoped<IOutbox, EfOutbox>();
+
+        // Without a broker (RabbitMq:Enabled=false) events still go into the outbox and wait there.
+        if (configuration.GetValue(RabbitMqOptions.SectionName + ":" + nameof(RabbitMqOptions.Enabled), defaultValue: true))
+        {
+            services.AddHostedService<OutboxPublisher>();
+        }
     }
 
     private static void AddIdentityAndJwt(this IServiceCollection services, IConfiguration configuration)

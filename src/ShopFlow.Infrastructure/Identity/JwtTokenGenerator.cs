@@ -57,4 +57,5 @@ public static class AuthClaimTypes
     public const string Role = "role";
     public const string Name = JwtRegisteredClaimNames.Name;
     public const string Subject = JwtRegisteredClaimNames.Sub;
+    public const string Email = JwtRegisteredClaimNames.Email;
 }

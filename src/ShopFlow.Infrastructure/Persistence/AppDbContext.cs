@@ -9,6 +9,7 @@ using ShopFlow.Domain.Common;
 using ShopFlow.Domain.Orders;
 using ShopFlow.Domain.Payments;
 using ShopFlow.Infrastructure.Identity;
+using ShopFlow.Infrastructure.Messaging;
 using ShopFlow.Infrastructure.Orders;
 using ShopFlow.Infrastructure.Persistence.Configurations;
 
@@ -30,6 +31,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, TimePro
     public DbSet<Payment> Payments => Set<Payment>();
 
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+
+    public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
 
     public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {

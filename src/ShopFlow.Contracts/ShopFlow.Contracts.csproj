@@ -1,0 +1,3 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Message contracts shared by the publisher (API) and consumers (Worker). No dependencies on purpose. -->
+</Project>
