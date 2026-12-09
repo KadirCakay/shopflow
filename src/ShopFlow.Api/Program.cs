@@ -2,6 +2,7 @@ using Serilog;
 using ShopFlow.Api.Extensions;
 using ShopFlow.Application;
 using ShopFlow.Infrastructure;
+using ShopFlow.Infrastructure.Persistence;
 
 Log.Logger = new LoggerConfiguration()
     .WriteTo.Console()
@@ -22,6 +23,8 @@ try
         .AddApiServices(builder.Configuration);
 
     var app = builder.Build();
+
+    await app.Services.InitializeDatabaseAsync();
 
     app.UseApiPipeline();
 

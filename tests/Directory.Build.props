@@ -5,7 +5,7 @@
     <IsTestProject>true</IsTestProject>
     <OutputType>Exe</OutputType>
     <!-- Test method names use underscores (MethodName_Condition_Result). -->
-    <NoWarn>$(NoWarn);CA1707;CA2007;CA1515;CA1711;CA1001;CA2000;CA1062;CA1852</NoWarn>
+    <NoWarn>$(NoWarn);CA1707;CA2007;CA1515;CA1711;CA1001;CA2000;CA1062;CA1852;CA1816</NoWarn>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="xunit.v3" />
