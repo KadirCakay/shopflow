@@ -120,7 +120,8 @@ public sealed class CartService(
             {
                 var p = products[i.ProductId];
                 var available = p.IsActive && p.StockQuantity >= i.Quantity;
-                return new CartItemDto(p.Id, p.Name, p.Slug, p.ImageUrl, p.Price, i.Quantity, p.Price * i.Quantity, p.StockQuantity, available);
+                return new CartItemDto(
+                    p.Id, p.Name, p.Slug, p.ImageUrl, p.Price, p.ListPrice, i.Quantity, p.Price * i.Quantity, p.StockQuantity, available);
             })
             .OrderBy(i => i.Name, StringComparer.Ordinal)
             .ToList();
@@ -129,6 +130,7 @@ public sealed class CartService(
             items,
             items.Sum(i => i.Quantity),
             items.Sum(i => i.LineTotal),
+            items.Sum(i => i.ListPrice is { } listPrice ? (listPrice - i.UnitPrice) * i.Quantity : 0m),
             items.Any(i => !i.IsAvailable));
     }
 }

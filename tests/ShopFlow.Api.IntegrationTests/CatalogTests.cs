@@ -42,8 +42,10 @@ public class CatalogTests(ShopFlowApiFactory factory)
 
         page.ShouldNotBeNull();
         page.Items.ShouldNotBeEmpty();
+        // Search also looks at descriptions: the charger "powers a laptop".
         page.Items.ShouldAllBe(p => p.Name.Contains("Laptop", StringComparison.OrdinalIgnoreCase)
-            || p.CategoryName == "Laptops");
+            || p.CategoryName == "Laptops"
+            || p.Slug == "65w-usb-c-gan-charger");
         page.Items.Select(p => p.Price).ShouldBeInOrder(SortDirection.Ascending);
     }
 

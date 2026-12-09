@@ -111,6 +111,10 @@ describe('toQueryString', () => {
     expect(toQueryString({ search: '', page: 2, categoryId: undefined, sort: null, maxPrice: 0 })).toBe('?page=2&maxPrice=0')
   })
 
+  it('repeats the key for every array value', () => {
+    expect(toQueryString({ brand: ['Voltix', 'Sonora', ''], onSale: true })).toBe('?brand=Voltix&brand=Sonora&onSale=true')
+  })
+
   it('returns an empty string when nothing is set', () => {
     expect(toQueryString({ search: '' })).toBe('')
   })

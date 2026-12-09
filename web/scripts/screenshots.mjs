@@ -39,7 +39,7 @@ async function signIn({ email, password }) {
     await page.goto(`${BASE}/login`)
     await page.getByLabel('Email').fill(email)
     await page.getByLabel('Password').fill(password)
-    await page.getByRole('button', { name: 'Sign in' }).click()
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click()
     try {
       await page.waitForURL((url) => !url.pathname.startsWith('/login'), { timeout: 5000 })
       return
@@ -55,25 +55,31 @@ async function signIn({ email, password }) {
 await signIn(CUSTOMER)
 await page.goto(`${BASE}/cart`)
 const emptyCart = page.getByRole('button', { name: 'Empty cart' })
-if (await emptyCart.isVisible()) await emptyCart.click()
+if (await emptyCart.isVisible()) {
+  await emptyCart.click()
+  await page.getByText('Your cart is empty').waitFor()
+}
 
 await page.goto(BASE)
 await capture('home')
 
-await page.goto(`${BASE}/products?search=pro&sort=price_desc`)
+await page.goto(`${BASE}/products?onSale=true&sort=discount`)
 await capture('products')
 
 await page.goto(`${BASE}/products/${PRODUCT_SLUG}`)
 await capture('product-detail')
-await page.getByRole('button', { name: 'Add to cart' }).click()
-await page.getByText('Added to your cart.').waitFor()
+await page.getByRole('heading', { name: 'Customer reviews' }).scrollIntoViewIfNeeded()
+await capture('reviews')
+await page.evaluate(() => window.scrollTo(0, 0))
+await page.getByRole('button', { name: 'Add to cart' }).first().click()
+await page.getByText('Added to cart').waitFor()
 await capture()
 
 await page.goto(`${BASE}/cart`)
 await capture('cart')
 
 await page.getByRole('link', { name: 'Proceed to checkout' }).click()
-if (await page.getByText('Add a shipping address to continue.').isVisible()) {
+if (await page.getByText('Add a delivery address to continue.').isVisible()) {
   await page.getByRole('button', { name: '+ Add new address' }).click()
   await page.getByLabel('Recipient').fill('Demo Customer')
   await page.getByLabel('Phone').fill('+90 555 123 4567')
@@ -102,7 +108,6 @@ await page.screenshot({ path: join(OUT, 'mobile-products.png') })
 await page.setViewportSize({ width: 1280, height: 800 })
 
 // --- Admin: dashboard and order management ---
-await page.getByRole('button', { name: 'Sign out' }).click().catch(() => {})
 await signIn(ADMIN)
 await page.goto(`${BASE}/admin`)
 await capture('admin-dashboard')

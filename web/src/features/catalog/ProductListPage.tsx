@@ -1,39 +1,29 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router'
 import { catalogApi } from '../../api/endpoints'
+import { Breadcrumbs, type Crumb } from '../../components/Breadcrumbs'
+import { CloseIcon, FilterIcon } from '../../components/Icons'
 import { Pagination } from '../../components/Pagination'
-import { EmptyState, ErrorMessage, Spinner } from '../../components/States'
-import { useDebouncedValue } from '../../hooks/useDebouncedValue'
+import { ProductGridSkeleton } from '../../components/Skeleton'
+import { EmptyState, ErrorMessage } from '../../components/States'
+import { usePageTitle } from '../../hooks/usePageTitle'
+import { formatPrice } from '../../lib/format'
 import { queryKeys } from '../../lib/queryKeys'
-import type { ProductQuery, ProductSort } from '../../types/api'
+import { FilterPanel } from './FilterPanel'
 import { ProductCard } from './ProductCard'
-import { flattenCategories, useCategories } from './useCategories'
+import { activeFilters, applyFilterChange, findCategory, parseProductQuery, sortOptions, type FilterChange } from './productFilters'
+import { useCategories } from './useCategories'
 
-const sortOptions: { value: ProductSort; label: string }[] = [
-  { value: 'newest', label: 'Newest' },
-  { value: 'price_asc', label: 'Price: low to high' },
-  { value: 'price_desc', label: 'Price: high to low' },
-  { value: 'name_asc', label: 'Name: A–Z' },
-  { value: 'name_desc', label: 'Name: Z–A' },
-]
-
-const toNumber = (value: string | null) => (value && !Number.isNaN(Number(value)) ? Number(value) : undefined)
+const gridClass = 'grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-4'
 
 /** Product list. All filters live in the URL, so a filtered page can be bookmarked or shared. */
 export function ProductListPage() {
   const [params, setParams] = useSearchParams()
   const categories = useCategories()
-
-  const query: ProductQuery = {
-    search: params.get('search') ?? undefined,
-    categoryId: params.get('categoryId') ?? undefined,
-    minPrice: toNumber(params.get('minPrice')),
-    maxPrice: toNumber(params.get('maxPrice')),
-    sort: (params.get('sort') as ProductSort | null) ?? 'newest',
-    page: toNumber(params.get('page')) ?? 1,
-    pageSize: 12,
-  }
+  const [filtersOpen, setFiltersOpen] = useState(false)
+  const query = parseProductQuery(params)
+  const tree = categories.data ?? []
 
   const products = useQuery({
     queryKey: queryKeys.products(query),
@@ -41,121 +31,128 @@ export function ProductListPage() {
     placeholderData: keepPreviousData,
   })
 
-  const update = (changes: Record<string, string | undefined>) => {
-    const next = new URLSearchParams(params)
-    for (const [key, value] of Object.entries(changes)) {
-      if (value) next.set(key, value)
-      else next.delete(key)
-    }
-    if (!('page' in changes)) next.delete('page') // any filter change goes back to page 1
-    setParams(next)
+  const update = (change: FilterChange) => setParams(applyFilterChange(params, change))
+  const changePage = (page: number) => {
+    update({ page: String(page) })
+    window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
-  // The search box updates the URL only after typing pauses.
-  const [searchText, setSearchText] = useState(query.search ?? '')
-  const debouncedSearch = useDebouncedValue(searchText)
-  useEffect(() => {
-    if ((params.get('search') ?? '') !== debouncedSearch) update({ search: debouncedSearch || undefined })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [debouncedSearch])
+  const category = findCategory(tree, query.categoryId)
+  const title = query.search ? `Results for “${query.search}”` : query.onSale && !category ? "Today's deals" : (category?.category.name ?? 'All products')
+  usePageTitle(title)
+
+  const crumbs: Crumb[] = [{ label: 'Home', to: '/' }, { label: 'Products', to: '/products' }]
+  if (category?.parent) crumbs.push({ label: category.parent.name, to: `/products?categoryId=${category.parent.id}` })
+  if (category) crumbs.push({ label: category.category.name })
+  if (query.search) crumbs.push({ label: `“${query.search}”` })
+
+  const chips = activeFilters(query, tree, formatPrice)
+  const clearAll = () => setParams(new URLSearchParams(query.sort && query.sort !== 'newest' ? { sort: query.sort } : {}))
+
+  const panel = <FilterPanel query={query} categories={tree} onChange={update} />
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[16rem_1fr]">
-      <aside className="card h-fit space-y-4 p-4">
-        <div>
-          <label htmlFor="search" className="label">
-            Search
-          </label>
-          <input id="search" type="search" className="input" placeholder="e.g. laptop" value={searchText} onChange={(e) => setSearchText(e.target.value)} />
-        </div>
-        <div>
-          <label htmlFor="category" className="label">
-            Category
-          </label>
-          <select id="category" className="input" value={query.categoryId ?? ''} onChange={(e) => update({ categoryId: e.target.value || undefined })}>
-            <option value="">All categories</option>
-            {flattenCategories(categories.data ?? []).map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.label}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="grid grid-cols-2 gap-2">
-          <div>
-            <label htmlFor="minPrice" className="label">
-              Min ₺
-            </label>
-            <input
-              id="minPrice"
-              type="number"
-              min={0}
-              className="input"
-              defaultValue={query.minPrice}
-              onBlur={(e) => update({ minPrice: e.target.value || undefined })}
-            />
-          </div>
-          <div>
-            <label htmlFor="maxPrice" className="label">
-              Max ₺
-            </label>
-            <input
-              id="maxPrice"
-              type="number"
-              min={0}
-              className="input"
-              defaultValue={query.maxPrice}
-              onBlur={(e) => update({ maxPrice: e.target.value || undefined })}
-            />
-          </div>
-        </div>
-        <button
-          type="button"
-          className="btn-secondary w-full"
-          onClick={() => {
-            setSearchText('')
-            setParams(new URLSearchParams())
-          }}
-        >
-          Clear filters
-        </button>
-      </aside>
+    <div>
+      <Breadcrumbs items={crumbs} />
+      <div className="grid gap-6 lg:grid-cols-[15rem_1fr]">
+        <aside className="hidden lg:block" aria-label="Filters">
+          <div className="card sticky top-36 max-h-[calc(100vh-10rem)] overflow-y-auto p-4">{panel}</div>
+        </aside>
 
-      <section>
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-2xl font-bold">Products</h1>
-          <div className="flex items-center gap-2">
-            <label htmlFor="sort" className="text-sm text-slate-600">
-              Sort
-            </label>
-            <select id="sort" className="input w-auto" value={query.sort} onChange={(e) => update({ sort: e.target.value })}>
-              {sortOptions.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.label}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-
-        {products.isPending ? (
-          <Spinner />
-        ) : products.isError ? (
-          <ErrorMessage error={products.error} onRetry={() => products.refetch()} />
-        ) : products.data.items.length === 0 ? (
-          <EmptyState title="No products match your filters">Try a different search or clear the filters.</EmptyState>
-        ) : (
-          <>
-            <p className="mb-3 text-sm text-slate-500">{products.data.totalCount} products</p>
-            <div className={`grid grid-cols-2 gap-4 md:grid-cols-3 ${products.isPlaceholderData ? 'opacity-60' : ''}`}>
-              {products.data.items.map((product) => (
-                <ProductCard key={product.id} product={product} />
-              ))}
+        <section className="min-w-0">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h1 className="text-2xl font-bold text-slate-900">{title}</h1>
+              {products.data && (
+                <p className="text-sm text-slate-500">
+                  {products.data.totalCount} {products.data.totalCount === 1 ? 'product' : 'products'}
+                </p>
+              )}
             </div>
-            <Pagination page={products.data.page} totalPages={products.data.totalPages} onChange={(page) => update({ page: String(page) })} />
-          </>
-        )}
-      </section>
+            <div className="flex items-center gap-2">
+              <button type="button" className="btn-secondary lg:hidden" onClick={() => setFiltersOpen(true)}>
+                <FilterIcon size={16} /> Filters{chips.length > 0 && ` (${chips.length})`}
+              </button>
+              <label htmlFor="sort" className="hidden text-sm text-slate-600 sm:block">
+                Sort by
+              </label>
+              <select id="sort" className="input w-auto py-2" value={query.sort} onChange={(e) => update({ sort: e.target.value })}>
+                {sortOptions.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          {chips.length > 0 && (
+            <div className="mb-4 flex flex-wrap items-center gap-2">
+              {chips.map((chip) => (
+                <button
+                  key={chip.key}
+                  type="button"
+                  onClick={() => update(chip.change)}
+                  className="flex items-center gap-1.5 rounded-full border border-brand-200 bg-brand-50 py-1 pr-2 pl-3 text-sm font-medium text-brand-700 hover:bg-brand-100"
+                  aria-label={`Remove filter ${chip.label}`}
+                >
+                  {chip.label} <CloseIcon size={14} />
+                </button>
+              ))}
+              <button type="button" onClick={clearAll} className="text-sm font-medium text-slate-500 hover:text-slate-800 hover:underline">
+                Clear all
+              </button>
+            </div>
+          )}
+
+          {products.isPending ? (
+            <ProductGridSkeleton count={8} className={gridClass} />
+          ) : products.isError ? (
+            <ErrorMessage error={products.error} onRetry={() => products.refetch()} />
+          ) : products.data.items.length === 0 ? (
+            <EmptyState title="No products match your filters">
+              <p>Try removing a filter or searching for something else.</p>
+              {chips.length > 0 && (
+                <button type="button" className="btn-primary mt-4" onClick={clearAll}>
+                  Clear all filters
+                </button>
+              )}
+            </EmptyState>
+          ) : (
+            <>
+              <div className={`${gridClass} transition-opacity ${products.isPlaceholderData ? 'opacity-60' : ''}`}>
+                {products.data.items.map((product) => (
+                  <ProductCard key={product.id} product={product} />
+                ))}
+              </div>
+              <Pagination page={products.data.page} totalPages={products.data.totalPages} onChange={changePage} />
+            </>
+          )}
+        </section>
+      </div>
+
+      {filtersOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Filters">
+          <div className="absolute inset-0 animate-fade-in bg-slate-900/50" onClick={() => setFiltersOpen(false)} />
+          <div className="absolute inset-y-0 left-0 flex w-80 max-w-[85vw] animate-slide-in flex-col bg-white shadow-xl">
+            <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
+              <span className="font-semibold">Filters</span>
+              <button type="button" onClick={() => setFiltersOpen(false)} aria-label="Close filters" className="rounded p-1 hover:bg-slate-100">
+                <CloseIcon />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto p-4">{panel}</div>
+            <div className="grid grid-cols-2 gap-2 border-t border-slate-200 p-3">
+              <button type="button" className="btn-secondary" onClick={clearAll}>
+                Clear all
+              </button>
+              <button type="button" className="btn-primary" onClick={() => setFiltersOpen(false)}>
+                Show {products.data?.totalCount ?? ''} results
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

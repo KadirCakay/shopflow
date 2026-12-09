@@ -33,11 +33,17 @@ export interface ProductListItem {
   id: string
   name: string
   slug: string
+  brand: string | null
   price: number
+  /** Original price before the discount; null when the product is not discounted. */
+  listPrice: number | null
   stockQuantity: number
   imageUrl: string | null
   categoryId: string
   categoryName: string
+  /** Average star rating (0 when there are no reviews). */
+  ratingAverage: number
+  reviewCount: number
 }
 
 export interface ProductDetail extends ProductListItem {
@@ -48,16 +54,60 @@ export interface ProductDetail extends ProductListItem {
   updatedAt: string
 }
 
-export type ProductSort = 'newest' | 'price_asc' | 'price_desc' | 'name_asc' | 'name_desc'
+export type ProductSort = 'newest' | 'price_asc' | 'price_desc' | 'name_asc' | 'name_desc' | 'rating' | 'discount'
 
 export interface ProductQuery {
   search?: string
   categoryId?: string
   minPrice?: number
   maxPrice?: number
+  brand?: string[]
+  minRating?: number
+  inStock?: boolean
+  onSale?: boolean
   sort?: ProductSort
   page?: number
   pageSize?: number
+}
+
+export interface BrandFacet {
+  name: string
+  productCount: number
+}
+
+// ---- Reviews ----
+export interface Review {
+  id: string
+  authorName: string
+  rating: number
+  title: string | null
+  comment: string
+  createdAt: string
+}
+
+export interface ReviewSummary {
+  average: number
+  count: number
+  /** Number of 1-star … 5-star reviews (index 0 = 1 star). */
+  distribution: number[]
+}
+
+export interface ProductReviews {
+  summary: ReviewSummary
+  reviews: PagedResult<Review>
+}
+
+export type ReviewSort = 'newest' | 'highest' | 'lowest'
+
+export interface CreateReviewRequest {
+  rating: number
+  title: string | null
+  comment: string
+}
+
+export interface ReviewEligibility {
+  canReview: boolean
+  reason: 'not_purchased' | 'already_reviewed' | null
 }
 
 // ---- Auth ----
@@ -94,6 +144,7 @@ export interface CartItem {
   slug: string
   imageUrl: string | null
   unitPrice: number
+  listPrice: number | null
   quantity: number
   lineTotal: number
   stockQuantity: number
@@ -104,6 +155,8 @@ export interface Cart {
   items: CartItem[]
   totalQuantity: number
   subtotal: number
+  /** How much less than the list prices the customer pays. */
+  savings: number
   hasUnavailableItems: boolean
 }
 
@@ -185,7 +238,9 @@ export interface AdminProductListItem {
   id: string
   name: string
   slug: string
+  brand: string | null
   price: number
+  listPrice: number | null
   stockQuantity: number
   isActive: boolean
   categoryName: string
@@ -200,6 +255,8 @@ export interface CreateProductRequest {
   stockQuantity: number
   categoryId: string
   imageUrl: string | null
+  brand: string | null
+  listPrice: number | null
 }
 
 export interface UpdateProductRequest extends Omit<CreateProductRequest, 'stockQuantity'> {

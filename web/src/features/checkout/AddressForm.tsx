@@ -17,14 +17,16 @@ const schema = z.object({
 interface AddressFormProps {
   onSubmit: (values: SaveAddressRequest) => Promise<unknown>
   onCancel?: () => void
+  /** Values of an address being edited; a new address starts with the title "Home". */
+  initialValues?: SaveAddressRequest
 }
 
-export function AddressForm({ onSubmit, onCancel }: AddressFormProps) {
+export function AddressForm({ onSubmit, onCancel, initialValues }: AddressFormProps) {
   const {
     register,
     handleSubmit,
     formState: { errors, isSubmitting },
-  } = useForm<SaveAddressRequest>({ resolver: zodResolver(schema), defaultValues: { title: 'Home' } })
+  } = useForm<SaveAddressRequest>({ resolver: zodResolver(schema), defaultValues: initialValues ?? { title: 'Home' } })
 
   const fields: { name: keyof SaveAddressRequest; label: string; autoComplete?: string; wide?: boolean }[] = [
     { name: 'title', label: 'Title (Home, Work…)' },

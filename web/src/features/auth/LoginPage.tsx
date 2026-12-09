@@ -5,6 +5,7 @@ import { Link, useLocation, useNavigate } from 'react-router'
 import { Field } from '../../components/Field'
 import { ErrorMessage } from '../../components/States'
 import { useAuth } from './AuthContext'
+import { AuthShell } from './AuthShell'
 
 const schema = z.object({
   email: z.email('Enter a valid email address.'),
@@ -35,9 +36,8 @@ export function LoginPage() {
   })
 
   return (
-    <div className="mx-auto max-w-md">
-      <h1 className="mb-6 text-2xl font-bold">Sign in</h1>
-      <form onSubmit={onSubmit} noValidate className="card space-y-4 p-6">
+    <AuthShell title="Sign in" subtitle="Welcome back! Sign in to continue shopping.">
+      <form onSubmit={onSubmit} noValidate className="space-y-4">
         {errors.root?.message && <ErrorMessage error={new Error(errors.root.message)} />}
         <Field label="Email" htmlFor="email" error={errors.email?.message}>
           <input id="email" type="email" autoComplete="email" className="input" {...register('email')} />
@@ -45,7 +45,7 @@ export function LoginPage() {
         <Field label="Password" htmlFor="password" error={errors.password?.message}>
           <input id="password" type="password" autoComplete="current-password" className="input" {...register('password')} />
         </Field>
-        <button type="submit" className="btn-primary w-full" disabled={isSubmitting}>
+        <button type="submit" className="btn-accent h-11 w-full" disabled={isSubmitting}>
           {isSubmitting ? 'Signing in…' : 'Sign in'}
         </button>
         <p className="text-center text-sm text-slate-600">
@@ -55,10 +55,10 @@ export function LoginPage() {
           </Link>
         </p>
       </form>
-      <p className="mt-4 rounded-lg bg-brand-50 p-3 text-xs text-slate-600">
+      <p className="mt-6 rounded-lg bg-brand-50 p-3 text-xs text-slate-600">
         Demo accounts: <code>customer@shopflow.local</code> / <code>Customer123!</code> and <code>admin@shopflow.local</code> /{' '}
         <code>Admin12345!</code>
       </p>
-    </div>
+    </AuthShell>
   )
 }

@@ -7,7 +7,9 @@ public sealed record CreateProductRequest(
     decimal Price,
     int StockQuantity,
     Guid CategoryId,
-    string? ImageUrl);
+    string? ImageUrl,
+    string? Brand = null,
+    decimal? ListPrice = null);
 
 public sealed record UpdateProductRequest(
     string Name,
@@ -16,7 +18,9 @@ public sealed record UpdateProductRequest(
     decimal Price,
     Guid CategoryId,
     string? ImageUrl,
-    bool IsActive);
+    bool IsActive,
+    string? Brand = null,
+    decimal? ListPrice = null);
 
 public sealed record UpdateStockRequest(int StockQuantity);
 
@@ -36,7 +40,9 @@ public sealed record AdminProductListItemDto(
     Guid Id,
     string Name,
     string Slug,
+    string? Brand,
     decimal Price,
+    decimal? ListPrice,
     int StockQuantity,
     bool IsActive,
     string CategoryName,

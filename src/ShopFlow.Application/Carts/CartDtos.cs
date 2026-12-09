@@ -9,15 +9,19 @@ public sealed record CartItemDto(
     string Slug,
     string? ImageUrl,
     decimal UnitPrice,
+    decimal? ListPrice,
     int Quantity,
     decimal LineTotal,
     int StockQuantity,
     bool IsAvailable);
 
-/// <summary>The cart with totals computed from current catalog prices.</summary>
-public sealed record CartDto(IReadOnlyList<CartItemDto> Items, int TotalQuantity, decimal Subtotal, bool HasUnavailableItems)
+/// <summary>
+/// The cart with totals computed from current catalog prices. <see cref="Savings"/> is how much less the
+/// customer pays than the list prices of discounted items.
+/// </summary>
+public sealed record CartDto(IReadOnlyList<CartItemDto> Items, int TotalQuantity, decimal Subtotal, decimal Savings, bool HasUnavailableItems)
 {
-    public static readonly CartDto Empty = new([], 0, 0m, false);
+    public static readonly CartDto Empty = new([], 0, 0m, 0m, false);
 }
 
 public sealed record AddCartItemRequest(Guid ProductId, int Quantity);

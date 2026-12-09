@@ -2,9 +2,11 @@ import type {
   Address,
   AdminProductListItem,
   AuthResponse,
+  BrandFacet,
   Cart,
   Category,
   CreateOrderRequest,
+  CreateReviewRequest,
   CreateProductRequest,
   LoginRequest,
   LowStockProduct,
@@ -15,7 +17,11 @@ import type {
   ProductDetail,
   ProductListItem,
   ProductQuery,
+  ProductReviews,
   RegisterRequest,
+  Review,
+  ReviewEligibility,
+  ReviewSort,
   SalesReport,
   SaveAddressRequest,
   TopProduct,
@@ -34,6 +40,23 @@ export const catalogApi = {
   categories: () => api<Category[]>('/categories'),
   products: (query: ProductQuery) => api<PagedResult<ProductListItem>>(`/products${toQueryString(query)}`),
   product: (slug: string) => api<ProductDetail>(`/products/${encodeURIComponent(slug)}`),
+  brands: (categoryId?: string, search?: string) => api<BrandFacet[]>(`/brands${toQueryString({ categoryId, search })}`),
+}
+
+const reviewsPath = (slug: string) => `/products/${encodeURIComponent(slug)}/reviews`
+
+export const reviewApi = {
+  list: (slug: string, sort: ReviewSort, page: number) =>
+    api<ProductReviews>(`${reviewsPath(slug)}${toQueryString({ sort, page, pageSize: 5 })}`),
+  eligibility: (slug: string) => api<ReviewEligibility>(`${reviewsPath(slug)}/eligibility`),
+  create: (slug: string, body: CreateReviewRequest) => api<Review>(reviewsPath(slug), { method: 'POST', body }),
+}
+
+export const favoriteApi = {
+  list: () => api<ProductListItem[]>('/favorites'),
+  ids: () => api<string[]>('/favorites/ids'),
+  add: (productId: string) => apiNoContent(`/favorites/${productId}`, { method: 'PUT' }),
+  remove: (productId: string) => apiNoContent(`/favorites/${productId}`, { method: 'DELETE' }),
 }
 
 export const cartApi = {

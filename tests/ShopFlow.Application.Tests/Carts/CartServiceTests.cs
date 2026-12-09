@@ -50,6 +50,20 @@ public class CartServiceTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task AddItemAsync_WithDiscountedProduct_ReportsSavingsAgainstListPrice()
+    {
+        var category = _db.Categories.Single();
+        var discounted = await _db.AddProductAsync(category, "Headphones", price: 80m, listPrice: 100m);
+
+        await _sut.AddItemAsync(new AddCartItemRequest(_mouse.Id, 1), CancellationToken.None);
+        var cart = await _sut.AddItemAsync(new AddCartItemRequest(discounted.Id, 3), CancellationToken.None);
+
+        cart.Savings.ShouldBe(60m);
+        cart.Items.Single(i => i.ProductId == discounted.Id).ListPrice.ShouldBe(100m);
+        cart.Items.Single(i => i.ProductId == _mouse.Id).ListPrice.ShouldBeNull();
+    }
+
+    [Fact]
     public async Task AddItemAsync_SameProductTwice_KeepsSingleLine()
     {
         await _sut.AddItemAsync(new AddCartItemRequest(_mouse.Id, 1), CancellationToken.None);

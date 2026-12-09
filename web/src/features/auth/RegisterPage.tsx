@@ -6,6 +6,7 @@ import { ApiError } from '../../api/client'
 import { Field } from '../../components/Field'
 import { ErrorMessage } from '../../components/States'
 import { useAuth } from './AuthContext'
+import { AuthShell } from './AuthShell'
 
 // Mirrors the server rules (RegisterRequestValidator) so most mistakes are caught before a round trip.
 const schema = z.object({
@@ -51,9 +52,8 @@ export function RegisterPage() {
   })
 
   return (
-    <div className="mx-auto max-w-md">
-      <h1 className="mb-6 text-2xl font-bold">Create an account</h1>
-      <form onSubmit={onSubmit} noValidate className="card space-y-4 p-6">
+    <AuthShell title="Create an account" subtitle="It takes less than a minute.">
+      <form onSubmit={onSubmit} noValidate className="space-y-4">
         {errors.root?.message && <ErrorMessage error={new Error(errors.root.message)} />}
         <Field label="Full name" htmlFor="fullName" error={errors.fullName?.message}>
           <input id="fullName" autoComplete="name" className="input" {...register('fullName')} />
@@ -64,7 +64,7 @@ export function RegisterPage() {
         <Field label="Password" htmlFor="password" error={errors.password?.message}>
           <input id="password" type="password" autoComplete="new-password" className="input" {...register('password')} />
         </Field>
-        <button type="submit" className="btn-primary w-full" disabled={isSubmitting}>
+        <button type="submit" className="btn-accent h-11 w-full" disabled={isSubmitting}>
           {isSubmitting ? 'Creating account…' : 'Create account'}
         </button>
         <p className="text-center text-sm text-slate-600">
@@ -74,6 +74,6 @@ export function RegisterPage() {
           </Link>
         </p>
       </form>
-    </div>
+    </AuthShell>
   )
 }

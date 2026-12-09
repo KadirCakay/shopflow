@@ -2,6 +2,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using NSubstitute;
 using ShopFlow.Domain.Catalog;
+using ShopFlow.Domain.Orders;
+using ShopFlow.Domain.Reviews;
 using ShopFlow.Infrastructure.Persistence;
 
 namespace ShopFlow.Application.Tests.TestSupport;
@@ -46,9 +48,12 @@ internal static class TestDb
         string name,
         decimal price = 100m,
         int stock = 10,
-        bool active = true)
+        bool active = true,
+        string? brand = null,
+        decimal? listPrice = null)
     {
-        var product = new Product(name, Domain.Common.Slug.FromText(name), $"{name} description", price, stock, category.Id);
+        var product = new Product(
+            name, Domain.Common.Slug.FromText(name), $"{name} description", price, stock, category.Id, brand: brand, listPrice: listPrice);
         if (!active)
         {
             product.Deactivate();
@@ -57,5 +62,34 @@ internal static class TestDb
         db.Products.Add(product);
         await db.SaveChangesAsync();
         return product;
+    }
+
+    /// <summary>An order of one unit of <paramref name="product"/>; paid unless <paramref name="paid"/> is false.</summary>
+    public static async Task<Order> AddOrderAsync(this AppDbContext db, Guid userId, Product product, bool paid = true)
+    {
+        var address = new ShippingAddress("Ada Lovelace", "05551234567", "Istanbul", "Kadikoy", "Moda Cd. 1", "34710");
+        var order = Order.Create(
+            userId,
+            $"SF-{Guid.NewGuid():N}"[..20],
+            address,
+            Guid.NewGuid().ToString(),
+            [new OrderLine(product.Id, product.Name, product.Price, 1)],
+            Now);
+        if (paid)
+        {
+            order.MarkAsPaid(Now);
+        }
+
+        db.Orders.Add(order);
+        await db.SaveChangesAsync();
+        return order;
+    }
+
+    public static async Task<Review> AddReviewAsync(this AppDbContext db, Product product, int rating, Guid? userId = null, DateTime? createdAt = null)
+    {
+        var review = new Review(product.Id, userId ?? Guid.NewGuid(), "Test U.", rating, null, "A review comment.", createdAt ?? Now);
+        db.Reviews.Add(review);
+        await db.SaveChangesAsync();
+        return review;
     }
 }
