@@ -8,6 +8,7 @@ using ShopFlow.Application.Common.Exceptions;
 using ShopFlow.Application.Common.Extensions;
 using ShopFlow.Application.Common.Interfaces;
 using ShopFlow.Application.Common.Models;
+using ShopFlow.Contracts;
 using ShopFlow.Domain.Carts;
 using ShopFlow.Domain.Orders;
 using ShopFlow.Domain.Payments;
@@ -23,6 +24,7 @@ public sealed partial class OrderService(
     IPaymentProvider paymentProvider,
     IOrderNumberGenerator orderNumbers,
     CatalogCache catalogCache,
+    IOutbox outbox,
     TimeProvider timeProvider,
     IValidator<CreateOrderRequest> createValidator,
     IValidator<OrderListQuery> listValidator,
@@ -261,6 +263,9 @@ public sealed partial class OrderService(
                 {
                     trackedPayment.MarkSucceeded(result.TransactionId!);
                     tracked.MarkAsPaid(Now);
+
+                    // Saved by the SaveChanges below, in the same transaction as the Paid status.
+                    outbox.Add(OrderPlaced.RoutingKey, ToOrderPlacedEvent(tracked));
                 }
                 else
                 {
@@ -282,6 +287,17 @@ public sealed partial class OrderService(
 
         LogPaymentCompleted(logger, order.OrderNumber, result.Succeeded);
     }
+
+    private OrderPlaced ToOrderPlacedEvent(Order order) =>
+        new(
+            order.Id,
+            order.OrderNumber,
+            order.UserId,
+            currentUser.Email ?? string.Empty,
+            currentUser.FullName ?? order.ShippingAddress.FullName,
+            order.TotalAmount,
+            order.PaidAt!.Value,
+            order.Items.Select(i => new OrderPlacedLine(i.ProductName, i.Quantity, i.UnitPrice, i.LineTotal)).ToList());
 
     private async Task<Order> LoadOrderWithItemsAsync(Guid orderId, CancellationToken cancellationToken) =>
         await db.Orders.Include(o => o.Items).FirstAsync(o => o.Id == orderId, cancellationToken);

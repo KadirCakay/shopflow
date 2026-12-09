@@ -12,6 +12,8 @@ internal static class FakeCurrentUser
         user.UserId.Returns(userId);
         user.IsAuthenticated.Returns(true);
         user.RequiredUserId.Returns(userId);
+        user.Email.Returns("ada@test.local");
+        user.FullName.Returns("Ada Lovelace");
         return user;
     }
 

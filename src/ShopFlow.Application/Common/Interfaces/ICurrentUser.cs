@@ -7,6 +7,10 @@ public interface ICurrentUser
 
     bool IsAuthenticated { get; }
 
+    string? Email { get; }
+
+    string? FullName { get; }
+
     /// <summary>The user id, or an <see cref="Exceptions.UnauthorizedException"/> when nobody is signed in.</summary>
     Guid RequiredUserId { get; }
 }
