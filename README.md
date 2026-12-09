@@ -145,7 +145,7 @@ Their recent versions moved to commercial licenses. More importantly, the projec
 - **IDs** are UUID v7 (time-ordered: no index fragmentation, generated in memory).
 - **Money** is always `decimal`, stored as `numeric(18,2)`.
 
-The full decision log (70 entries, with alternatives considered) is in [docs/PROGRESS.md](docs/PROGRESS.md#kararlar) (Turkish).
+The full decision log (73 entries, with alternatives considered) is in [docs/PROGRESS.md](docs/PROGRESS.md#kararlar) (Turkish).
 
 ## Getting Started
 
