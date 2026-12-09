@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\ShopFlow.Worker\ShopFlow.Worker.csproj" />
+  </ItemGroup>
+</Project>
