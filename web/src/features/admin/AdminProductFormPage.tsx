@@ -11,19 +11,33 @@ import { queryKeys } from '../../lib/queryKeys'
 import type { ProductDetail } from '../../types/api'
 import { flattenCategories, useCategories } from '../catalog/useCategories'
 
-const schema = z.object({
+/** An absolute http(s) URL, or a path on this site such as /images/products/mouse.jpg (same rule as the API). */
+const imageUrlSchema = z.union([
+  z.literal(''),
+  z.url({ protocol: /^https?$/, error: 'Must be an http(s) URL or a path such as /images/products/mouse.jpg' }),
+  z.string().regex(/^\/(?!\/)[^\s\\]*$/, 'Must be an http(s) URL or a path such as /images/products/mouse.jpg'),
+])
+
+const schema = z
+  .object({
   name: z.string().trim().min(1, 'Required').max(200),
   slug: z
     .string()
     .trim()
     .regex(/^([a-z0-9]+(-[a-z0-9]+)*)?$/, 'Lowercase letters, digits and single dashes'),
   description: z.string().max(4000),
+  brand: z.string().trim().max(100),
   price: z.coerce.number<string>().min(0, 'Cannot be negative').max(10_000_000),
+  listPrice: z.union([z.literal(''), z.coerce.number<string>().positive().max(10_000_000)]),
   stockQuantity: z.coerce.number<string>().int().min(0, 'Cannot be negative'),
   categoryId: z.string().min(1, 'Choose a category'),
-  imageUrl: z.union([z.literal(''), z.url('Must be a URL')]),
+  imageUrl: imageUrlSchema,
   isActive: z.boolean(),
-})
+  })
+  .refine((v) => v.listPrice === '' || v.listPrice > v.price, {
+    path: ['listPrice'],
+    message: 'The original price must be higher than the price (leave it empty when there is no discount).',
+  })
 
 type FormInput = z.input<typeof schema>
 type FormOutput = z.output<typeof schema>
@@ -53,7 +67,9 @@ function ProductForm({ product }: { product?: ProductDetail }) {
       name: product?.name ?? '',
       slug: product?.slug ?? '',
       description: product?.description ?? '',
+      brand: product?.brand ?? '',
       price: String(product?.price ?? ''),
+      listPrice: product?.listPrice != null ? String(product.listPrice) : '',
       stockQuantity: String(product?.stockQuantity ?? 0),
       categoryId: product?.categoryId ?? '',
       imageUrl: product?.imageUrl ?? '',
@@ -68,6 +84,8 @@ function ProductForm({ product }: { product?: ProductDetail }) {
         slug: values.slug || null,
         description: values.description,
         price: values.price,
+        listPrice: values.listPrice === '' ? null : values.listPrice,
+        brand: values.brand || null,
         categoryId: values.categoryId,
         imageUrl: values.imageUrl || null,
       }
@@ -109,8 +127,14 @@ function ProductForm({ product }: { product?: ProductDetail }) {
           <textarea id="description" rows={4} className="input" {...register('description')} />
         </Field>
       </div>
+      <Field label="Brand (optional)" htmlFor="brand" error={errors.brand?.message}>
+        <input id="brand" className="input" {...register('brand')} />
+      </Field>
       <Field label="Price (₺)" htmlFor="price" error={errors.price?.message}>
         <input id="price" inputMode="decimal" className="input" {...register('price')} />
+      </Field>
+      <Field label="Original price (₺, optional: shows a discount)" htmlFor="listPrice" error={errors.listPrice?.message}>
+        <input id="listPrice" inputMode="decimal" className="input" {...register('listPrice')} />
       </Field>
       {!product && (
         <Field label="Initial stock" htmlFor="stockQuantity" error={errors.stockQuantity?.message}>

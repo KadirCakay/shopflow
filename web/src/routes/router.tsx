@@ -1,6 +1,8 @@
 import { createBrowserRouter } from 'react-router'
 import { Layout } from '../components/Layout'
-import { EmptyState } from '../components/States'
+import { NotFoundPage } from '../components/NotFoundPage'
+import { AccountLayout } from '../features/account/AccountLayout'
+import { AddressesPage } from '../features/account/AddressesPage'
 import { LoginPage } from '../features/auth/LoginPage'
 import { RegisterPage } from '../features/auth/RegisterPage'
 import { RequireAdmin, RequireAuth } from '../features/auth/RouteGuards'
@@ -9,6 +11,7 @@ import { HomePage } from '../features/catalog/HomePage'
 import { ProductDetailPage } from '../features/catalog/ProductDetailPage'
 import { ProductListPage } from '../features/catalog/ProductListPage'
 import { CheckoutPage } from '../features/checkout/CheckoutPage'
+import { FavoritesPage } from '../features/favorites/FavoritesPage'
 import { OrderDetailPage } from '../features/orders/OrderDetailPage'
 import { OrdersPage } from '../features/orders/OrdersPage'
 
@@ -30,8 +33,15 @@ export const router = createBrowserRouter([
         element: <RequireAuth />,
         children: [
           { path: '/checkout', element: <CheckoutPage /> },
-          { path: '/orders', element: <OrdersPage /> },
-          { path: '/orders/:id', element: <OrderDetailPage /> },
+          {
+            element: <AccountLayout />,
+            children: [
+              { path: '/orders', element: <OrdersPage /> },
+              { path: '/orders/:id', element: <OrderDetailPage /> },
+              { path: '/favorites', element: <FavoritesPage /> },
+              { path: '/addresses', element: <AddressesPage /> },
+            ],
+          },
         ],
       },
       {
@@ -53,7 +63,7 @@ export const router = createBrowserRouter([
           },
         ],
       },
-      { path: '*', element: <EmptyState title="Page not found">The page you are looking for does not exist.</EmptyState> },
+      { path: '*', element: <NotFoundPage /> },
     ],
   },
 ])

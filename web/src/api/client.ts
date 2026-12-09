@@ -112,11 +112,14 @@ export async function apiNoContent(path: string, options: RequestOptions = {}): 
   if (!response.ok) throw await toError(response)
 }
 
-/** Builds "?a=1&b=2" from an object, skipping empty values. */
+/** Builds "?a=1&b=2" from an object, skipping empty values. Arrays repeat the key: "?brand=A&brand=B". */
 export function toQueryString(params: object): string {
   const search = new URLSearchParams()
   for (const [key, value] of Object.entries(params)) {
-    if (value !== undefined && value !== null && value !== '') search.set(key, String(value))
+    const values: unknown[] = Array.isArray(value) ? value : [value]
+    for (const item of values) {
+      if (item !== undefined && item !== null && item !== '') search.append(key, String(item))
+    }
   }
   const query = search.toString()
   return query ? `?${query}` : ''
